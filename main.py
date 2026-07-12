@@ -1,0 +1,141 @@
+import os
+import sys
+import numpy as np
+from cli import get_parser
+from dataset import Dataset
+from metrics import HammingMetric, WeightedPaletteMetric
+from trainer import KMeansTrainer, KMedoidsTrainer
+from optimizer import optimize_charset
+from exporter import save_model, export_all
+from simulator import run_simulation
+
+def handle_train(args) -> None:
+    print(f"Loading and validating dataset from '{args.dataset}'...")
+    try:
+        dataset = Dataset(args.dataset)
+    except Exception as e:
+        print(f"Error loading dataset: {e}", file=sys.stderr)
+        sys.exit(1)
+        
+    print(f"Dataset loaded. Total images: {len(dataset.images)}, Total blocks: {len(dataset.blocks)}")
+    
+    # Setup distance metric
+    if args.cost_matrix is not None:
+        print("Using metric: Weighted Palette Distance")
+        metric = WeightedPaletteMetric(args.cost_matrix)
+    else:
+        print("Using metric: Hamming Distance")
+        metric = HammingMetric()
+        
+    # Setup trainer
+    if args.algorithm == "kmeans":
+        print(f"Using algorithm: K-Means (Lloyd's algorithm, max iterations: {args.max_iters})")
+        trainer = KMeansTrainer(metric, max_iters=args.max_iters)
+    else:
+        print(f"Using algorithm: K-Medoids (partitioning around medoids, max iterations: {args.max_iters})")
+        trainer = KMedoidsTrainer(metric, max_iters=args.max_iters)
+        
+    print(f"Training started (target glyph count: {args.glyphs})...")
+    glyphs, labels, iterations = trainer.train(dataset.blocks, args.glyphs)
+    print(f"Training completed in {iterations} iterations.")
+    
+    # Run optional optimization
+    if args.optimize:
+        print(f"Running iterative optimization (weak threshold: {args.optimization_threshold}, max iterations: {args.max_optimization_iters})...")
+        glyphs, labels = optimize_charset(
+            dataset.blocks,
+            glyphs,
+            trainer,
+            threshold=args.optimization_threshold,
+            max_optimization_iters=args.max_optimization_iters
+        )
+        print("Optimization completed.")
+        
+    # Recalculate metrics for final report
+    centroids = np.array([g.bitmap for g in glyphs], dtype=np.uint8)
+    dists = metric.compute_distances_batch(dataset.blocks, centroids)
+    labels = np.argmin(dists, axis=1)
+    errors = dists[np.arange(len(dataset.blocks)), labels]
+    
+    avg_error = float(np.mean(errors))
+    max_error = float(np.max(errors))
+    
+    # Recalculate usage count and error in glyph objects
+    for idx, g in enumerate(glyphs):
+        cluster_mask = (labels == idx)
+        g.usage_count = int(np.sum(cluster_mask))
+        if g.usage_count > 0:
+            g.total_error = float(np.sum(errors[cluster_mask]))
+        else:
+            g.total_error = 0.0
+            
+    metrics_dict = {
+        "average_reconstruction_error": avg_error,
+        "maximum_reconstruction_error": max_error,
+        "total_blocks": len(dataset.blocks),
+        "total_images": len(dataset.images)
+    }
+    
+    # Save the model
+    model_path = os.path.join(args.output, "charset.model")
+    print(f"Saving serialized model to '{model_path}'...")
+    try:
+        save_model(
+            model_path,
+            glyphs,
+            dataset.colormap,
+            args.algorithm,
+            iterations,
+            metrics_dict,
+            cost_matrix=args.cost_matrix
+        )
+        print("Model saved successfully.")
+    except Exception as e:
+        print(f"Error saving model: {e}", file=sys.stderr)
+        sys.exit(1)
+
+def handle_export(args) -> None:
+    model_path = os.path.join(args.output, "charset.model")
+    print(f"Loading model from '{model_path}' for export...")
+    if not os.path.exists(model_path):
+        print(f"Error: model file not found at '{model_path}'. Run 'train' first.", file=sys.stderr)
+        sys.exit(1)
+        
+    try:
+        export_all(model_path, args.output)
+        print(f"All export assets successfully generated in '{args.output}':")
+        print("  - charset.bin")
+        print("  - charset_mads.asm")
+        print("  - charset.dta")
+        print("  - charset.png")
+        print("  - glyph_usage.csv")
+        print("  - training_report.txt")
+    except Exception as e:
+        print(f"Error during export: {e}", file=sys.stderr)
+        sys.exit(1)
+
+def handle_simulate(args) -> None:
+    print(f"Running simulation...")
+    print(f"  Dataset:    {args.dataset}")
+    print(f"  Model:      {args.model}")
+    print(f"  Simulation: {args.simulation}")
+    try:
+        run_simulation(args.dataset, args.model, args.simulation)
+        print("Simulation completed. Reconstructed images and difference visualisations generated successfully.")
+    except Exception as e:
+        print(f"Error during simulation: {e}", file=sys.stderr)
+        sys.exit(1)
+
+def main() -> None:
+    parser = get_parser()
+    args = parser.parse_args()
+    
+    if args.command == "train":
+        handle_train(args)
+    elif args.command == "export":
+        handle_export(args)
+    elif args.command == "simulate":
+        handle_simulate(args)
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atari-charset-trainer"
+version = "1.0.0"
+authors = [
+    { name = "grzes" }
+]
+description = "Automatically learns optimal Atari 8-bit ANTIC 4/5 character sets from images."
+readme = "README.md"
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "numpy>=2.0.0",
+    "pillow>=10.0.0",
+]
+
+[project.scripts]
+atari-charset-trainer = "main:main"
+
+[tool.setuptools]
+py-modules = [
+    "blocks",
+    "glyph",
+    "dataset",
+    "trainer",
+    "optimizer",
+    "metrics",
+    "simulator",
+    "exporter",
+    "cli",
+    "main"
+]
