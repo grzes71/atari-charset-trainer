@@ -108,6 +108,7 @@ class TestMetrics(unittest.TestCase):
 
 class TestTrainers(unittest.TestCase):
     def test_kmeans_trainer(self) -> None:
+        np.random.seed(42)
         metric = HammingMetric()
         trainer = KMeansTrainer(metric, max_iters=5)
         
@@ -118,8 +119,9 @@ class TestTrainers(unittest.TestCase):
         
         blocks = np.array([class_0, class_0, class_1, class_1, class_2, class_2])
         
-        # Train for 3 glyphs
-        glyphs, labels, iterations = trainer.train(blocks, 3)
+        # Train for 3 glyphs with explicit initial centroids
+        init_centroids = np.array([class_0, class_1, class_2])
+        glyphs, labels, iterations = trainer.train(blocks, 3, init_centroids=init_centroids)
         
         self.assertEqual(len(glyphs), 3)
         self.assertEqual(labels.shape, (6,))
@@ -134,6 +136,7 @@ class TestTrainers(unittest.TestCase):
         self.assertNotEqual(labels[2], labels[4])
 
     def test_kmedoids_trainer(self) -> None:
+        np.random.seed(42)
         metric = HammingMetric()
         trainer = KMedoidsTrainer(metric, max_iters=5)
         

@@ -35,5 +35,6 @@ py-modules = [
     "simulator",
     "exporter",
     "cli",
-    "main"
+    "main",
+    "atari_charset_trainer"
 ]

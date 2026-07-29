@@ -62,7 +62,8 @@ Ze względu na możliwe ograniczenia polityki bezpieczeństwa (np. AppLocker w W
 
 ```bash
 pip install numpy pillow
-python main.py --help
+python -m atari_charset_trainer --help
+# lub: python main.py --help
 ```
 
 Przetestowanie poprawności instalacji:
