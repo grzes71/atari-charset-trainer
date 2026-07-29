@@ -38,17 +38,18 @@ Projekt został zaprojektowany z myślą o maksymalnej elastyczności (wymienne 
 Aplikacja ma modularną strukturę zgodną z programowaniem obiektowym (OOP):
 
 ```text
-blocks.py       # Podział obrazów na bloki 4x8 i rekonstrukcja obrazu z bloków
-glyph.py        # Reprezentacja pojedynczego glifu (wyliczanie złożoności, mapy krawędzi, histogramu)
-dataset.py      # Ładowanie i rygorystyczna walidacja plików PNG
-metrics.py      # Definicje metryk odległości (Hamming, Weighted Palette)
-trainer.py      # Implementacje algorytmów KMeans i KMedoids
-optimizer.py    # Iteracyjny optymalizator słabych/nieużywanych glifów
-simulator.py    # Generowanie plików symulacji i porównań graficznych
-exporter.py     # Serializacja modelu JSON oraz eksport do .bin, .asm, .dta, .png
-cli.py          # Konfiguracja parsera linii poleceń (argparse)
-main.py         # Główny punkt wejściowy aplikacji
-tests/          # Testy jednostkowe
+blocks.py                 # Podział obrazów na bloki 4x8 i rekonstrukcja obrazu z bloków
+glyph.py                  # Reprezentacja pojedynczego glifu (wyliczanie złożoności, mapy krawędzi, histogramu)
+dataset.py                # Ładowanie i rygorystyczna walidacja plików PNG
+metrics.py                # Definicje metryk odległości (Hamming, Weighted Palette)
+trainer.py                # Implementacje algorytmów KMeans i KMedoids
+optimizer.py              # Iteracyjny optymalizator słabych/nieużywanych glifów
+simulator.py              # Generowanie plików symulacji i porównań graficznych
+exporter.py               # Serializacja modelu JSON oraz eksport do .bin, .asm, .dta, .png
+cli.py                    # Konfiguracja parsera linii poleceń (argparse)
+main.py                   # Główny skrypt wejściowy (python main.py)
+atari_charset_trainer.py  # Punkt wejścia dla modułu (python -m atari_charset_trainer)
+tests/                    # Testy jednostkowe
 ```
 
 ---
@@ -68,7 +69,8 @@ python -m atari_charset_trainer --help
 
 Przetestowanie poprawności instalacji:
 ```bash
-python -m unittest tests/test_trainer.py
+python -m pytest
+# lub: python -m unittest discover tests
 ```
 
 ### Opcja 2: Instalacja jako pakiet dystrybucyjny (rekomendowana)
@@ -99,7 +101,7 @@ Aplikacja w pełni wspiera standard pakowania `pyproject.toml`. Możesz samodzie
 
 ## Przykłady użycia
 
-Narzędzie obsługuje trzy główne podpolecenia: `train`, `export` oraz `simulate`.
+Narzędzie obsługuje trzy główne podpolecenia: `train`, `export` oraz `simulate`. Każde polecenie można uruchamiać przez `python -m atari_charset_trainer <subcommand>`, `python main.py <subcommand>` lub zainstalowane polecenie CLI `atari-charset-trainer <subcommand>`.
 
 ### 1. Trening (Subcommand: `train`)
 
