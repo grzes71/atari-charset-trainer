@@ -28,6 +28,7 @@ class Trainer(ABC):
         """Helper to package the trained centroids/medoids into Glyph objects."""
         glyphs = []
         num_glyphs = len(centroids)
+        palette_size = max(1, int(np.max(blocks)) + 1)
         for j in range(num_glyphs):
             bitmap = centroids[j]
             cluster_indices = (labels == j)
@@ -43,6 +44,7 @@ class Trainer(ABC):
                 
             glyphs.append(Glyph(
                 bitmap=bitmap,
+                palette_size=palette_size,
                 usage_count=usage_count,
                 total_error=total_error
             ))
@@ -53,6 +55,8 @@ class KMeansTrainer(Trainer):
         N = len(blocks)
         if N == 0:
             raise ValueError("Training dataset contains 0 blocks.")
+
+        palette_size = max(1, int(np.max(blocks)) + 1)
             
         # 1. Initialize centroids
         if init_centroids is not None:
@@ -85,8 +89,8 @@ class KMeansTrainer(Trainer):
                     cluster_blocks = blocks[cluster_mask]
                     # Compute mean as float
                     mean_block = np.mean(cluster_blocks, axis=0)
-                    # Quantize to closest palette index 0..3
-                    centroids[j] = np.clip(np.round(mean_block), 0, 3).astype(np.uint8)
+                    # Quantize to closest palette index allowed by current dataset mode.
+                    centroids[j] = np.clip(np.round(mean_block), 0, palette_size - 1).astype(np.uint8)
                 else:
                     # Re-initialize empty cluster with a random block from the dataset
                     centroids[j] = blocks[np.random.choice(N)]

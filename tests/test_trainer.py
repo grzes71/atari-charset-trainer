@@ -4,6 +4,7 @@ from glyph import Glyph
 from blocks import split_to_blocks, reconstruct_from_blocks
 from metrics import HammingMetric, WeightedPaletteMetric
 from trainer import KMeansTrainer, KMedoidsTrainer
+from cli import parse_cost_matrix
 
 class TestGlyph(unittest.TestCase):
     def test_glyph_creation_and_complexity(self) -> None:
@@ -34,13 +35,26 @@ class TestGlyph(unittest.TestCase):
     def test_glyph_validation(self) -> None:
         # Invalid shape
         with self.assertRaises(ValueError):
-            Glyph(bitmap=np.zeros((8, 5), dtype=np.uint8))
+            Glyph(bitmap=np.zeros((7, 4), dtype=np.uint8))
             
         # Invalid palette indices
         invalid_bitmap = np.zeros((8, 4), dtype=np.uint8)
         invalid_bitmap[0, 0] = 4
         with self.assertRaises(ValueError):
             Glyph(bitmap=invalid_bitmap)
+
+    def test_glyph_palette_size_2(self) -> None:
+        bitmap = np.zeros((8, 8), dtype=np.uint8)
+        bitmap[:, ::2] = 1
+
+        glyph = Glyph(bitmap=bitmap, palette_size=2)
+        self.assertEqual(glyph.bitmap.shape, (8, 8))
+        np.testing.assert_array_equal(glyph.histogram, [32, 32])
+
+        invalid_bitmap = np.zeros((8, 8), dtype=np.uint8)
+        invalid_bitmap[0, 0] = 2
+        with self.assertRaises(ValueError):
+            Glyph(bitmap=invalid_bitmap, palette_size=2)
 
 class TestBlocks(unittest.TestCase):
     def test_split_and_reconstruct(self) -> None:
@@ -60,6 +74,14 @@ class TestBlocks(unittest.TestCase):
             split_to_blocks(np.zeros((15, 8), dtype=np.uint8))
         with self.assertRaises(ValueError):
             split_to_blocks(np.zeros((16, 7), dtype=np.uint8))
+
+    def test_split_and_reconstruct_antic2(self) -> None:
+        image = np.arange(128, dtype=np.uint8).reshape(16, 8) % 2
+        blocks = split_to_blocks(image, block_width=8)
+        self.assertEqual(blocks.shape, (2, 8, 8))
+
+        recon = reconstruct_from_blocks(blocks, (16, 8), block_width=8)
+        np.testing.assert_array_equal(image, recon)
 
 class TestMetrics(unittest.TestCase):
     def test_hamming_metric(self) -> None:
@@ -105,6 +127,23 @@ class TestMetrics(unittest.TestCase):
             [0.0, 3.0],
             [3.0, 0.0]
         ])
+
+    def test_weighted_palette_metric_2x2(self) -> None:
+        cost = np.array([
+            [0, 2],
+            [2, 0],
+        ], dtype=float)
+        metric = WeightedPaletteMetric(cost)
+
+        a = np.zeros((8, 8), dtype=np.uint8)
+        b = np.ones((8, 8), dtype=np.uint8)
+        self.assertEqual(metric.compute_distance(a, b), 128.0)
+
+
+class TestCliParsing(unittest.TestCase):
+    def test_parse_cost_matrix_square(self) -> None:
+        parsed = parse_cost_matrix("0,1;1,0")
+        np.testing.assert_array_equal(parsed, np.array([[0.0, 1.0], [1.0, 0.0]]))
 
 class TestTrainers(unittest.TestCase):
     def test_kmeans_trainer(self) -> None:

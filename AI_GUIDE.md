@@ -6,17 +6,24 @@ Dokumentacja narzędzia `atari-charset-trainer` przygotowana dla Agentów AI. Op
 
 ## 1. Przegląd narzędzia
 
-`atari-charset-trainer` to narzędzie do automatycznej generacji optymalnych zestawów znaków (charsetów 4x8 pikseli w trybie Atari ANTIC 4/5, 4 kolory) z zestawu obrazów wejściowych przy użyciu algorytmów grupowania (K-Means / K-Medoids).
+`atari-charset-trainer` to narzędzie do automatycznej generacji optymalnych zestawów znaków z zestawu obrazów wejściowych przy użyciu algorytmów grupowania (K-Means / K-Medoids).
+
+Obsługiwane tryby:
+- `antic45` (domyślny): Atari ANTIC 4/5, glify 4x8, 2 bpp, 4 kolory (indeksy 0..3).
+- `antic2`: Atari ANTIC 2 / Graphics 0, glify 8x8, 1 bpp, 2 kolory (indeksy 0..1).
 
 ---
 
 ## 2. Wymagania dotyczące obrazu wejściowego (PNG)
 
-Aby obrazki zostały poprawnie przetworzone, muszą spełniać następujące kryteria:
+Niezależnie od trybu obrazki muszą spełniać:
 - **Format**: PNG z paletą indeksowaną (`mode="P"`).
-- **Rozdzielczość**: Szerokość podzielna przez 4, wysokość podzielna przez 8 (np. `160x192` pikseli dla 40x24 znaków Atari).
-- **Wartości pikseli**: Tylko indeksy `0`, `1`, `2`, `3` (max 4 kolory).
-- **Paleta**: Wszystkie pliki PNG w jednym zestawie muszą posiadać **identyczną 4-kolorową paletę** (pierwsze 12 bajtów palety PNG).
+- **Wysokość**: Podzielna przez 8.
+- **Paleta**: Wszystkie pliki PNG w jednym zestawie muszą posiadać identyczną paletę zgodną z trybem.
+
+Wymagania zależne od trybu:
+- `antic45`: szerokość podzielna przez 4, wartości pikseli `0..3`, paleta 4-kolorowa (pierwsze 12 bajtów palety PNG).
+- `antic2`: szerokość podzielna przez 8, wartości pikseli `0..1`, paleta 2-kolorowa (pierwsze 6 bajtów palety PNG).
 
 ---
 
@@ -38,12 +45,13 @@ python main.py train <path/to/dataset_dir> <path/to/output_dir> [opcje]
 ```
 
 **Przydatne argumenty:**
+- `--mode antic45|antic2`: Tryb znakowy (`antic45` domyślnie).
 - `--glyphs 128`: Liczba docelowych znaków (domyślnie: 128).
 - `--algorithm kmeans`: Algorytm grupowania (`kmeans` lub `kmedoids`, domyślnie: `kmeans`).
 - `--max-iters 100`: Maksymalna liczba iteracji algorytmu (domyślnie: 100).
 - `--optimize`: Włącza iteracyjną optymalizację zastępującą nieużywane / rzadkie znaki najsłabiej reprezentowanymi wzorcami.
 - `--optimization-threshold 0`: Próg użycia znaku kwalifikujący go do zastąpienia przy `--optimize`.
-- `--cost-matrix "0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0"`: Opcjonalna macierz wag błędu palety 4x4.
+- `--cost-matrix "0,1;1,0"` lub `"0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0"`: Opcjonalna macierz wag błędu palety (kwadratowa, zgodna z trybem).
 
 **Wynik:**
 W katalogu `<path/to/output_dir>` powstaje plik `charset.model` (format JSON z danymi bitmap znaków i metadanymi).
@@ -59,7 +67,7 @@ python main.py export <path/to/output_dir>
 ```
 
 **Wygenerowane pliki w `<path/to/output_dir>`:**
-1. `charset.bin` — Surowy plik binarny charsetu (1024 bajty dla 128 znaków, po 8 bajtów na znak; piksele upakowane po 2 bity). Ready-to-use w RAM Atari.
+1. `charset.bin` — Surowy plik binarny charsetu (po 8 bajtów na znak; każdy bajt to jeden wiersz glifu). Dla 128 znaków: 1024 bajty.
 2. `charset.dta` — Definicja charsetu dla asemblera MADS w formacie `dta b(...)`.
 3. `charset_mads.asm` — Definicja charsetu dla asemblera MADS w formacie `.byte $XX, ...`.
 4. `charset.png` — Obraz podglądowy zestawu znaków (siatka 16 kolumn, przeskalowany x8).
@@ -102,6 +110,23 @@ python main.py export ./output
 python main.py simulate ./input_images ./output/charset.model ./simulation
 ```
 
+### Przykład end-to-end dla ANTIC 2 (Graphics 0, 1 bpp)
+
+Jeżeli masz katalog z plikami PNG 1 bpp w `./input_images_1bpp`:
+
+```bash
+# 1. Wygeneruj charset ANTIC 2 (8x8, 1 bpp)
+python main.py train ./input_images_1bpp ./output_antic2 \
+	--mode antic2 \
+	--glyphs 128
+
+# 2. Wyeksportuj pliki charsetu
+python main.py export ./output_antic2
+
+# 3. Wygeneruj mapy ekranu i rekonstrukcje
+python main.py simulate ./input_images_1bpp ./output_antic2/charset.model ./simulation_antic2
+```
+
 ---
 
 ## 5. Użycie w kodzie Python (Python API)
@@ -116,7 +141,7 @@ from exporter import save_model, export_all
 from simulator import run_simulation
 
 # Load dataset
-dataset = Dataset("./input_images")
+dataset = Dataset("./input_images", mode="antic45")
 
 # Train
 metric = HammingMetric()
@@ -125,7 +150,7 @@ glyphs, labels, iters = trainer.train(dataset.blocks, num_glyphs=128)
 
 # Save model & Export
 metrics_dict = {"total_blocks": len(dataset.blocks)}
-save_model("./output/charset.model", glyphs, dataset.colormap, "kmeans", iters, metrics_dict)
+save_model("./output/charset.model", glyphs, dataset.colormap, "antic45", "kmeans", iters, metrics_dict)
 export_all("./output/charset.model", "./output")
 
 # Generate screen maps & simulations

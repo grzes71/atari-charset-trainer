@@ -3,15 +3,20 @@ from typing import List, Tuple, Optional
 import numpy as np
 from PIL import Image
 from blocks import split_to_blocks
+from video_mode import get_mode_spec
 
 class Dataset:
-    def __init__(self, directory_path: str):
+    def __init__(self, directory_path: str, mode: str = "antic45"):
         self.directory_path: str = directory_path
+        self.mode: str = mode
+        self.mode_spec = get_mode_spec(mode)
+        self.block_width: int = self.mode_spec.block_width
+        self.palette_size: int = self.mode_spec.palette_size
         self.images: List[np.ndarray] = []
         self.filenames: List[str] = []
         self.colormap: Optional[Tuple[int, ...]] = None
         self.image_shapes: List[Tuple[int, int]] = []
-        self.blocks: np.ndarray = np.empty((0, 8, 4), dtype=np.uint8)
+        self.blocks: np.ndarray = np.empty((0, 8, self.block_width), dtype=np.uint8)
         
         self._load_dataset()
 
@@ -33,22 +38,24 @@ class Dataset:
                 
                 # 2. Check dimensions (width multiple of 4, height multiple of 8)
                 w, h = img.size
-                if w % 4 != 0 or h % 8 != 0:
+                if w % self.block_width != 0 or h % 8 != 0:
                     raise ValueError(
-                        f"Invalid image size. Width must be multiple of 4. Height must be multiple of 8. (Image {file} has size {w}x{h})"
+                        f"Invalid image size. Width must be multiple of {self.block_width}. Height must be multiple of 8. (Image {file} has size {w}x{h})"
                     )
                 
-                # 3. Check pixel values (must be 0, 1, 2, 3)
+                # 3. Check pixel values (must match current mode palette range)
                 img_data = np.array(img)
-                if not np.isin(img_data, [0, 1, 2, 3]).all():
-                    raise ValueError(f"Image {file} contains pixel values outside 0..3 range.")
+                valid_values = np.arange(self.palette_size, dtype=np.uint8)
+                if not np.isin(img_data, valid_values).all():
+                    raise ValueError(f"Image {file} contains pixel values outside 0..{self.palette_size - 1} range.")
                 
                 # 4. Check palette consistency
                 palette = img.getpalette()
-                if palette is None or len(palette) < 12:
+                required_palette_len = self.palette_size * 3
+                if palette is None or len(palette) < required_palette_len:
                     raise ValueError(f"Image {file} does not have a valid palette.")
                 
-                current_colormap = tuple(palette[:12])
+                current_colormap = tuple(palette[:required_palette_len])
                 if self.colormap is None:
                     self.colormap = current_colormap
                 else:
@@ -63,7 +70,7 @@ class Dataset:
                 self.image_shapes.append((h, w))
                 
                 # Split to blocks
-                img_blocks = split_to_blocks(img_data)
+                img_blocks = split_to_blocks(img_data, block_width=self.block_width)
                 all_blocks.append(img_blocks)
                 
         if all_blocks:

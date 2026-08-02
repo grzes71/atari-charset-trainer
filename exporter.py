@@ -5,11 +5,30 @@ from typing import List, Tuple, Optional
 import numpy as np
 from PIL import Image
 from glyph import Glyph
+from video_mode import get_mode_spec
+
+
+def _pack_row(row_values: np.ndarray, bits_per_pixel: int) -> int:
+    if bits_per_pixel <= 0:
+        raise ValueError(f"bits_per_pixel must be positive, got {bits_per_pixel}")
+
+    pixels_per_byte = 8 // bits_per_pixel
+    if len(row_values) != pixels_per_byte:
+        raise ValueError(
+            f"Expected {pixels_per_byte} pixels per row for {bits_per_pixel} bpp packing, got {len(row_values)}"
+        )
+
+    row_byte = 0
+    for i, pixel in enumerate(row_values):
+        shift = (pixels_per_byte - 1 - i) * bits_per_pixel
+        row_byte |= int(pixel) << shift
+    return row_byte
 
 def save_model(
     model_path: str,
     glyphs: List[Glyph],
     colormap: Tuple[int, ...],
+    mode: str,
     algorithm: str,
     total_iterations: int,
     training_metrics: dict,
@@ -17,6 +36,7 @@ def save_model(
 ) -> None:
     """Serializes the trained charset and metadata to a JSON model file."""
     model_data = {
+        "mode": mode,
         "algorithm": algorithm,
         "total_iterations": total_iterations,
         "colormap": list(colormap),
@@ -49,6 +69,8 @@ def load_model(model_path: str) -> dict:
 def export_all(model_path: str, output_dir: str) -> None:
     """Reads a charset.model and generates all export formats in the output directory."""
     model_data = load_model(model_path)
+    mode = model_data.get("mode", "antic45")
+    mode_spec = get_mode_spec(mode)
     
     glyphs_data = model_data["glyphs"]
     colormap_flat = model_data["colormap"]
@@ -62,10 +84,9 @@ def export_all(model_path: str, output_dir: str) -> None:
     
     for g in glyphs_data:
         bitmap = np.array(g["bitmap"], dtype=np.uint8)
-        # Each glyph has 8 rows of 4 pixels
+        # Each glyph row packs into one byte.
         for row in range(8):
-            p0, p1, p2, p3 = bitmap[row]
-            row_byte = (p0 << 6) | (p1 << 4) | (p2 << 2) | p3
+            row_byte = _pack_row(bitmap[row], mode_spec.bits_per_pixel)
             bin_bytes.append(row_byte)
             
     with open(bin_path, 'wb') as f:
@@ -74,7 +95,7 @@ def export_all(model_path: str, output_dir: str) -> None:
     # 2. Export charset_mads.asm
     asm_path = os.path.join(output_dir, "charset_mads.asm")
     with open(asm_path, 'w', encoding='utf-8') as f:
-        f.write("; Generated Atari ANTIC 4/5 Charset (MADS format)\n")
+        f.write(f"; Generated {mode_spec.display_name} Charset (MADS format)\n")
         f.write(f"; Glyphs: {num_glyphs}\n\n")
         f.write("CHARSET\n")
         
@@ -82,8 +103,7 @@ def export_all(model_path: str, output_dir: str) -> None:
             bitmap = np.array(g["bitmap"], dtype=np.uint8)
             row_bytes = []
             for row in range(8):
-                p0, p1, p2, p3 = bitmap[row]
-                row_byte = (p0 << 6) | (p1 << 4) | (p2 << 2) | p3
+                row_byte = _pack_row(bitmap[row], mode_spec.bits_per_pixel)
                 row_bytes.append(f"${row_byte:02X}")
             bytes_str = ", ".join(row_bytes)
             f.write(f"    .byte {bytes_str} ; Glyph {idx}\n")
@@ -91,15 +111,14 @@ def export_all(model_path: str, output_dir: str) -> None:
     # 3. Export charset.dta
     dta_path = os.path.join(output_dir, "charset.dta")
     with open(dta_path, 'w', encoding='utf-8') as f:
-        f.write("; Generated Atari ANTIC 4/5 Charset (MADS dta format)\n")
+        f.write(f"; Generated {mode_spec.display_name} Charset (MADS dta format)\n")
         f.write(f"; Glyphs: {num_glyphs}\n\n")
         
         for idx, g in enumerate(glyphs_data):
             bitmap = np.array(g["bitmap"], dtype=np.uint8)
             row_bytes = []
             for row in range(8):
-                p0, p1, p2, p3 = bitmap[row]
-                row_byte = (p0 << 6) | (p1 << 4) | (p2 << 2) | p3
+                row_byte = _pack_row(bitmap[row], mode_spec.bits_per_pixel)
                 row_bytes.append(f"${row_byte:02X}")
             bytes_str = ",".join(row_bytes)
             f.write(f"    dta b({bytes_str}) ; Glyph {idx}\n")
@@ -109,12 +128,12 @@ def export_all(model_path: str, output_dir: str) -> None:
     num_cols = 16
     num_rows = int(np.ceil(num_glyphs / num_cols))
     
-    grid_data = np.zeros((num_rows * 8, num_cols * 4), dtype=np.uint8)
+    grid_data = np.zeros((num_rows * 8, num_cols * mode_spec.block_width), dtype=np.uint8)
     for idx, g in enumerate(glyphs_data):
         r = idx // num_cols
         c = idx % num_cols
         bitmap = np.array(g["bitmap"], dtype=np.uint8)
-        grid_data[r*8:(r+1)*8, c*4:(c+1)*4] = bitmap
+        grid_data[r*8:(r+1)*8, c*mode_spec.block_width:(c+1)*mode_spec.block_width] = bitmap
         
     png_img = Image.fromarray(grid_data, mode="P")
     pillow_palette = colormap_flat + [0] * (768 - len(colormap_flat))
@@ -123,7 +142,7 @@ def export_all(model_path: str, output_dir: str) -> None:
     # Scale up for readability (nearest neighbor to prevent blur)
     scale_factor = 8
     scaled_img = png_img.resize(
-        (num_cols * 4 * scale_factor, num_rows * 8 * scale_factor),
+        (num_cols * mode_spec.block_width * scale_factor, num_rows * 8 * scale_factor),
         resample=Image.Resampling.NEAREST
     )
     scaled_img.save(os.path.join(output_dir, "charset.png"))
@@ -147,8 +166,10 @@ def export_all(model_path: str, output_dir: str) -> None:
     
     report_path = os.path.join(output_dir, "training_report.txt")
     with open(report_path, 'w', encoding='utf-8') as f:
-        f.write("Atari ANTIC 4/5 Charset Training Report\n")
-        f.write("=======================================\n\n")
+        title = f"{mode_spec.display_name} Charset Training Report"
+        f.write(f"{title}\n")
+        f.write(f"{'=' * len(title)}\n\n")
+        f.write(f"Mode:                {mode_spec.name} ({mode_spec.bits_per_pixel} bpp)\n")
         f.write(f"Algorithm:           {model_data['algorithm'].upper()}\n")
         f.write(f"Total Iterations:    {model_data['total_iterations']}\n")
         f.write(f"Glyph Count:         {num_glyphs}\n\n")

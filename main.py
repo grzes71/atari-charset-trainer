@@ -8,16 +8,31 @@ from trainer import KMeansTrainer, KMedoidsTrainer
 from optimizer import optimize_charset
 from exporter import save_model, export_all
 from simulator import run_simulation
+from video_mode import get_mode_spec
 
 def handle_train(args) -> None:
     print(f"Loading and validating dataset from '{args.dataset}'...")
     try:
-        dataset = Dataset(args.dataset)
+        dataset = Dataset(args.dataset, mode=args.mode)
     except Exception as e:
         print(f"Error loading dataset: {e}", file=sys.stderr)
         sys.exit(1)
+
+    mode_spec = get_mode_spec(args.mode)
+    print(
+        f"Target mode: {mode_spec.display_name} "
+        f"({mode_spec.bits_per_pixel} bpp, block width {mode_spec.block_width})"
+    )
         
     print(f"Dataset loaded. Total images: {len(dataset.images)}, Total blocks: {len(dataset.blocks)}")
+
+    if args.cost_matrix is not None and args.cost_matrix.shape[0] != dataset.palette_size:
+        print(
+            f"Error: cost matrix size {args.cost_matrix.shape[0]}x{args.cost_matrix.shape[1]} does not match "
+            f"mode palette size {dataset.palette_size}.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
     
     # Setup distance metric
     if args.cost_matrix is not None:
@@ -84,6 +99,7 @@ def handle_train(args) -> None:
             model_path,
             glyphs,
             dataset.colormap,
+            args.mode,
             args.algorithm,
             iterations,
             metrics_dict,

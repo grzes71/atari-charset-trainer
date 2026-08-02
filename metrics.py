@@ -43,8 +43,10 @@ class HammingMetric(DistanceMetric):
 class WeightedPaletteMetric(DistanceMetric):
     def __init__(self, cost_matrix: np.ndarray):
         self.cost_matrix: np.ndarray = np.asarray(cost_matrix, dtype=float)
-        if self.cost_matrix.shape != (4, 4):
-            raise ValueError(f"Cost matrix must have shape (4, 4), got {self.cost_matrix.shape}")
+        if self.cost_matrix.ndim != 2 or self.cost_matrix.shape[0] != self.cost_matrix.shape[1]:
+            raise ValueError(
+                f"Cost matrix must be a square 2D matrix, got shape {self.cost_matrix.shape}"
+            )
         
     def compute_distance(self, a: np.ndarray, b: np.ndarray) -> float:
         # Cast to integer for safe indexing

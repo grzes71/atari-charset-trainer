@@ -3,22 +3,24 @@ import numpy as np
 
 def parse_cost_matrix(matrix_str: str) -> np.ndarray:
     """
-    Parses a string formatted like '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0' into a 4x4 float array.
+    Parses a string formatted like '0,1;1,0' or '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0'
+    into an NxN float array.
     """
     try:
         rows = matrix_str.strip().split(';')
-        if len(rows) != 4:
-            raise ValueError("Must have exactly 4 rows.")
+        size = len(rows)
+        if size < 2:
+            raise ValueError("Must have at least 2 rows.")
         matrix = []
         for r in rows:
             cols = [float(x) for x in r.strip().split(',')]
-            if len(cols) != 4:
-                raise ValueError("Each row must have exactly 4 columns.")
+            if len(cols) != size:
+                raise ValueError(f"Each row must have exactly {size} columns.")
             matrix.append(cols)
         return np.array(matrix, dtype=float)
     except Exception as e:
         raise argparse.ArgumentTypeError(
-            f"Invalid cost matrix format: {e}. Format must be '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0'"
+            f"Invalid cost matrix format: {e}. Example formats: '0,1;1,0' or '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0'"
         )
 
 def get_parser() -> argparse.ArgumentParser:
@@ -50,10 +52,16 @@ def get_parser() -> argparse.ArgumentParser:
         help="Maximum training iterations (default: 100)"
     )
     train_parser.add_argument(
+        "--mode",
+        choices=["antic45", "antic2"],
+        default="antic45",
+        help="Target character mode (antic45=4 px wide, 2 bpp; antic2=8 px wide, 1 bpp)."
+    )
+    train_parser.add_argument(
         "--cost-matrix",
         type=parse_cost_matrix,
         default=None,
-        help="Cost matrix for Weighted Palette Distance (e.g. '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0'). If omitted, Hamming Distance is used."
+        help="Square cost matrix for Weighted Palette Distance (e.g. '0,1;1,0' or '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0'). If omitted, Hamming Distance is used."
     )
     train_parser.add_argument(
         "--optimize",

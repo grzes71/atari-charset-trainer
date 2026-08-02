@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from blocks import split_to_blocks, reconstruct_from_blocks
 from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric
+from video_mode import get_mode_spec
 
 def run_simulation(
     dataset_dir: str,
@@ -29,12 +30,16 @@ def run_simulation(
         
     with open(model_path, 'r', encoding='utf-8') as f:
         model_data = json.load(f)
+
+    mode = model_data.get("mode", "antic45")
+    mode_spec = get_mode_spec(mode)
         
     # Extract glyphs and colormap
     glyphs_data = model_data["glyphs"]
-    colormap_flat = model_data["colormap"]  # flat list of 12 values
+    palette_len = mode_spec.palette_size * 3
+    colormap_flat = model_data["colormap"][:palette_len]
     colormap = [
-        tuple(colormap_flat[i:i+3]) for i in range(0, 12, 3)
+        tuple(colormap_flat[i:i+3]) for i in range(0, palette_len, 3)
     ]
     
     # Reconstruct glyph bitmaps array: (K, 8, 4)
@@ -73,13 +78,13 @@ def run_simulation(
                 continue
                 
             w, h = img.size
-            if w % 4 != 0 or h % 8 != 0:
+            if w % mode_spec.block_width != 0 or h % 8 != 0:
                 continue
                 
             img_data = np.array(img)
             
             # Split to blocks: (N, 8, 4)
-            blocks = split_to_blocks(img_data)
+            blocks = split_to_blocks(img_data, block_width=mode_spec.block_width)
             
             # Find closest glyph for each block: (N, K)
             dists = metric.compute_distances_batch(blocks, centroids)
@@ -89,7 +94,7 @@ def run_simulation(
             recon_blocks = centroids[labels]
             
             # Reconstruct full image array: (H, W)
-            recon_data = reconstruct_from_blocks(recon_blocks, (h, w))
+            recon_data = reconstruct_from_blocks(recon_blocks, (h, w), block_width=mode_spec.block_width)
             
             # Get base name for output files
             base_name, _ = os.path.splitext(file)
@@ -131,7 +136,7 @@ def run_simulation(
             # Save overlay.png (RGB)
             # Convert original image to RGB first
             orig_rgb = np.zeros((h, w, 3), dtype=np.uint8)
-            for idx in range(4):
+            for idx in range(mode_spec.palette_size):
                 orig_rgb[img_data == idx] = colormap[idx]
                 
             overlay = orig_rgb.copy()
@@ -142,7 +147,7 @@ def run_simulation(
             
             # Save raw screen layout: N bytes where N = H_blocks * W_blocks
             H_blocks = h // 8
-            W_blocks = w // 4
+            W_blocks = w // mode_spec.block_width
             labels_2d = labels.reshape(H_blocks, W_blocks)
             
             screen_bin_path = os.path.join(simulation_dir, f"{base_name}_screen.bin")
