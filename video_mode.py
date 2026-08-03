@@ -8,6 +8,8 @@ class VideoModeSpec:
     block_width: int
     palette_size: int
     bits_per_pixel: int
+    supports_pf3_banking: bool = False
+    max_unique_glyphs: int = 256
 
 
 _MODE_SPECS = {
@@ -17,6 +19,17 @@ _MODE_SPECS = {
         block_width=4,
         palette_size=4,
         bits_per_pixel=2,
+        supports_pf3_banking=False,
+        max_unique_glyphs=256,
+    ),
+    "antic45_strict": VideoModeSpec(
+        name="antic45_strict",
+        display_name="Atari ANTIC 4/5 (strict PF3 banking)",
+        block_width=4,
+        palette_size=4,
+        bits_per_pixel=2,
+        supports_pf3_banking=True,
+        max_unique_glyphs=128,
     ),
     "antic2": VideoModeSpec(
         name="antic2",
@@ -24,6 +37,8 @@ _MODE_SPECS = {
         block_width=8,
         palette_size=2,
         bits_per_pixel=1,
+        supports_pf3_banking=False,
+        max_unique_glyphs=256,
     ),
 }
 
