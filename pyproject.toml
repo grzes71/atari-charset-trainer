@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "atari-charset-trainer"
 version = "1.0.0"
 authors = [
-    { name = "grzes" }
+    { name = "grafi71" }
 ]
 description = "Automatically learns optimal Atari 8-bit ANTIC 4/5 character sets from images."
 readme = "README.md"
