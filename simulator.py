@@ -7,6 +7,13 @@ from blocks import split_to_blocks, reconstruct_from_blocks
 from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric
 from video_mode import get_mode_spec
 
+
+def _build_antic45_strict_low_bank_centroids(centroids: np.ndarray) -> np.ndarray:
+    """Builds the PF2 bank rendering variant where value 3 is interpreted as PF2."""
+    low_bank = centroids.copy()
+    low_bank[low_bank == 3] = 2
+    return low_bank
+
 def run_simulation(
     dataset_dir: str,
     model_path: str,
@@ -33,6 +40,9 @@ def run_simulation(
 
     mode = model_data.get("mode", "antic45")
     mode_spec = get_mode_spec(mode)
+    strict_pf3_banking = bool(
+        model_data.get("supports_pf3_banking", False) or mode_spec.supports_pf3_banking
+    )
         
     # Extract glyphs and colormap
     glyphs_data = model_data["glyphs"]
@@ -44,6 +54,10 @@ def run_simulation(
     
     # Reconstruct glyph bitmaps array: (K, 8, 4)
     centroids = np.array([g["bitmap"] for g in glyphs_data], dtype=np.uint8)
+    if strict_pf3_banking and len(centroids) > 128:
+        raise ValueError(
+            f"Model contains {len(centroids)} glyphs, but strict ANTIC 4/5 PF3 banking supports at most 128 unique glyphs."
+        )
     
     # 2. Setup the distance metric
     if metric is None:
@@ -85,13 +99,37 @@ def run_simulation(
             
             # Split to blocks: (N, 8, 4)
             blocks = split_to_blocks(img_data, block_width=mode_spec.block_width)
-            
-            # Find closest glyph for each block: (N, K)
-            dists = metric.compute_distances_batch(blocks, centroids)
-            labels = np.argmin(dists, axis=1)
-            
-            # Reconstruct blocks: (N, 8, 4)
-            recon_blocks = centroids[labels]
+
+            if strict_pf3_banking:
+                # In strict ANTIC 4/5 mode, char codes 128..255 reuse glyph shapes 0..127
+                # but route bit-pattern 11 to PF3 instead of PF2.
+                low_bank_centroids = _build_antic45_strict_low_bank_centroids(centroids)
+                high_bank_centroids = centroids
+
+                dists_low = metric.compute_distances_batch(blocks, low_bank_centroids)
+                dists_high = metric.compute_distances_batch(blocks, high_bank_centroids)
+
+                best_low = np.argmin(dists_low, axis=1)
+                best_high = np.argmin(dists_high, axis=1)
+                rows = np.arange(len(blocks), dtype=np.intp)
+                err_low = dists_low[rows, best_low]
+                err_high = dists_high[rows, best_high]
+
+                use_high_bank = err_high < err_low
+                labels = np.where(use_high_bank, best_high, best_low).astype(np.intp)
+                screen_codes = labels + use_high_bank.astype(np.intp) * 128
+
+                recon_blocks = low_bank_centroids[best_low].copy()
+                if np.any(use_high_bank):
+                    recon_blocks[use_high_bank] = high_bank_centroids[best_high[use_high_bank]]
+            else:
+                # Find closest glyph for each block: (N, K)
+                dists = metric.compute_distances_batch(blocks, centroids)
+                labels = np.argmin(dists, axis=1)
+                screen_codes = labels
+
+                # Reconstruct blocks: (N, 8, 4)
+                recon_blocks = centroids[labels]
             
             # Reconstruct full image array: (H, W)
             recon_data = reconstruct_from_blocks(recon_blocks, (h, w), block_width=mode_spec.block_width)
@@ -148,11 +186,11 @@ def run_simulation(
             # Save raw screen layout: N bytes where N = H_blocks * W_blocks
             H_blocks = h // 8
             W_blocks = w // mode_spec.block_width
-            labels_2d = labels.reshape(H_blocks, W_blocks)
+            screen_codes_2d = screen_codes.reshape(H_blocks, W_blocks)
             
             screen_bin_path = os.path.join(simulation_dir, f"{base_name}_screen.bin")
             with open(screen_bin_path, 'wb') as sf:
-                sf.write(labels.astype(np.uint8).tobytes())
+                sf.write(screen_codes.astype(np.uint8).tobytes())
                 
             # Save MADS assembly screen layout (dta b(...) statements per row)
             screen_asm_path = os.path.join(simulation_dir, f"{base_name}_screen.asm")
@@ -160,6 +198,6 @@ def run_simulation(
                 sf.write(f"; Generated Screen Map for {file}\n")
                 sf.write(f"; Dimensions: {W_blocks} x {H_blocks} characters\n\n")
                 for row_idx in range(H_blocks):
-                    row_vals = labels_2d[row_idx]
+                    row_vals = screen_codes_2d[row_idx]
                     bytes_str = ",".join(f"${val:02X}" for val in row_vals)
                     sf.write(f"    dta b({bytes_str}) ; Screen Row {row_idx}\n")

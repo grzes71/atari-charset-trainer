@@ -4,6 +4,7 @@ Kompletne narzędzie w języku Python 3 przeznaczone do automatycznego generowan
 
 Obsługiwane tryby:
 * **ANTIC 4/5 (GR.12)**: glif 4x8, 2 bpp, 4 kolory (indeksy `0..3`).
+* **ANTIC 4/5 strict PF3 banking**: glif 4x8, 2 bpp, sprzętowo-zgodny wariant z bankowaniem kodów `128..255` (ten sam glif co `0..127`, ale bity `11` mapowane na PF3).
 * **ANTIC 2 (Graphics 0)**: glif 8x8, 1 bpp, 2 kolory (indeksy `0..1`).
 
 Projekt został zaprojektowany z myślą o maksymalnej elastyczności (wymienne metryki odległości, algorytmy uczące, optymalizatory) oraz pełnej zgodności z ograniczeniami sprzętowymi układu graficznego ANTIC.
@@ -112,6 +113,7 @@ Narzędzie obsługuje trzy główne podpolecenia: `train`, `export` oraz `simula
 | Tryb CLI | Tryb Atari | Blok glifu | Głębia | Zakres indeksów | Wymagania wejścia PNG | Kodowanie `charset.bin` |
 |---|---|---|---|---|---|---|
 | `antic45` | ANTIC 4/5 (GR.12) | 4x8 | 2 bpp | `0..3` | szerokość % 4 == 0, wysokość % 8 == 0, paleta 4-kolorowa | 1 bajt na wiersz: 4 piksele po 2 bity |
+| `antic45_strict` | ANTIC 4/5 (GR.12, PF3 bank) | 4x8 | 2 bpp | `0..3` | jak `antic45`; dodatkowo max `128` unikalnych glifów | 1 bajt na wiersz: 4 piksele po 2 bity |
 | `antic2` | ANTIC 2 (Graphics 0) | 8x8 | 1 bpp | `0..1` | szerokość % 8 == 0, wysokość % 8 == 0, paleta 2-kolorowa | 1 bajt na wiersz: 8 pikseli po 1 bicie |
 
 ### 1. Trening (Subcommand: `train`)
@@ -150,6 +152,14 @@ python main.py train dataset_1bpp/ output_antic2/ \
 ```
 
 W trybie `antic2` możesz również podać macierz kosztów 2x2, np. `--cost-matrix "0,1;1,0"`.
+
+Tryb **ANTIC 4/5 strict PF3 banking** aktywujesz parametrem `--mode antic45_strict`:
+```bash
+python main.py train dataset/ output_strict/ \
+  --mode antic45_strict \
+  --glyphs 128
+```
+W tym trybie obowiązuje limit `--glyphs <= 128`, ponieważ kody znaków `128..255` są aliasami glifów `0..127` używanymi do wymuszenia wariantu koloru PF3 dla bitów `11`.
 
 ### 2. Eksportowanie (Subcommand: `export`)
 
@@ -198,7 +208,7 @@ atari-charset-trainer simulate dataset/ output/charset.model symulacja/
 * `obraz1_difference_binary.png` – Maska różnic: zgodne piksele są czarne, a niezgodne jaskrawoczerwone `(255, 0, 0)`.
 * `obraz1_difference_heatmap.png` – Mapa ciepła błędów (odcień szarości proporcjonalny do błędu rekonstrukcji piksela).
 * `obraz1_overlay.png` – Oryginalny obraz z nałożonym półprzezroczystym (50% opacity) czerwonym podświetleniem miejsc, w których wystąpił błąd dopasowania znaku. Doskonałe narzędzie do dostrajania algorytmu i wag palety!
-* `obraz1_screen.bin` – Surowa pamięć ekranu (Screen Memory / Video RAM) w postaci sekwencji bajtów indeksów znaków (1 bajt na blok Wx8, zależnie od trybu). Gotowa do bezpośredniego wczytania do komputera Atari.
+* `obraz1_screen.bin` – Surowa pamięć ekranu (Screen Memory / Video RAM) w postaci sekwencji bajtów indeksów znaków (1 bajt na blok Wx8, zależnie od trybu). W trybie `antic45_strict` wartości `128..255` oznaczają bank PF3 dla odpowiadających glifów `0..127`.
 * `obraz1_screen.asm` – Mapa znakowa ekranu sformatowana wierszami jako kod źródłowy dla MADS z dyrektywami `dta b(...)`.
 
 ---
@@ -252,6 +262,12 @@ $$\text{Bajt} = (p_0 \ll 6) \mid (p_1 \ll 4) \mid (p_2 \ll 2) \mid p_3$$
 
 Przykładowo, linia o indeksach pikseli `[0, 2, 1, 3]` zostanie zapisana jako:
 $$(0 \ll 6) \mid (2 \ll 4) \mid (1 \ll 2) \mid 3 = \%00100111 = \$27 = 39 \text{ (dec)}$$
+
+W trybie `antic45_strict` znaczenie wartości piksela `3` (bity `11`) zależy od kodu znaku w pamięci ekranu:
+* kod znaku `0..127` $\rightarrow$ `11` mapowane do PF2,
+* kod znaku `128..255` $\rightarrow$ `11` mapowane do PF3.
+
+Narzędzie realizuje to przez wybór banku kodu ekranu per blok podczas `simulate` (oraz zapisu `*_screen.bin`/`*_screen.asm`), przy zachowaniu maksymalnie 128 unikalnych bitmap glifów.
 
 W trybie `antic2` (ANTIC 2 / Graphics 0) każda linia zawiera 8 pikseli po 1 bicie:
 $$\text{Bajt} = (p_0 \ll 7) \mid (p_1 \ll 6) \mid (p_2 \ll 5) \mid (p_3 \ll 4) \mid (p_4 \ll 3) \mid (p_5 \ll 2) \mid (p_6 \ll 1) \mid p_7$$

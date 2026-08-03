@@ -23,6 +23,14 @@ def handle_train(args) -> None:
         f"Target mode: {mode_spec.display_name} "
         f"({mode_spec.bits_per_pixel} bpp, block width {mode_spec.block_width})"
     )
+
+    if mode_spec.supports_pf3_banking and args.glyphs > mode_spec.max_unique_glyphs:
+        print(
+            f"Error: mode '{args.mode}' supports at most {mode_spec.max_unique_glyphs} unique glyphs "
+            f"because character codes 128..255 are used as PF3 bank aliases.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
         
     print(f"Dataset loaded. Total images: {len(dataset.images)}, Total blocks: {len(dataset.blocks)}")
 

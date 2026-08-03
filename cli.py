@@ -53,9 +53,13 @@ def get_parser() -> argparse.ArgumentParser:
     )
     train_parser.add_argument(
         "--mode",
-        choices=["antic45", "antic2"],
+        choices=["antic45", "antic45_strict", "antic2"],
         default="antic45",
-        help="Target character mode (antic45=4 px wide, 2 bpp; antic2=8 px wide, 1 bpp)."
+        help=(
+            "Target character mode "
+            "(antic45=4 px wide, 2 bpp; antic45_strict=ANTIC 4/5 with PF3 banking via char codes 128..255; "
+            "antic2=8 px wide, 1 bpp)."
+        )
     )
     train_parser.add_argument(
         "--cost-matrix",

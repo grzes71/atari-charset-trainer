@@ -35,8 +35,10 @@ def save_model(
     cost_matrix: Optional[np.ndarray] = None
 ) -> None:
     """Serializes the trained charset and metadata to a JSON model file."""
+    mode_spec = get_mode_spec(mode)
     model_data = {
         "mode": mode,
+        "supports_pf3_banking": mode_spec.supports_pf3_banking,
         "algorithm": algorithm,
         "total_iterations": total_iterations,
         "colormap": list(colormap),
