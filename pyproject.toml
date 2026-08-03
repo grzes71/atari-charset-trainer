@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-atari-charset-trainer = "main:main"
+atari-charset-trainer = "atari_charset_trainer:main"
 
 [tool.setuptools]
 py-modules = [
@@ -36,5 +36,7 @@ py-modules = [
     "exporter",
     "cli",
     "main",
-    "atari_charset_trainer"
+    "atari_charset_trainer",
+    "video_mode",
+    "generate_data"
 ]
