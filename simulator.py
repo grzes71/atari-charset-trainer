@@ -18,7 +18,9 @@ def run_simulation(
     dataset_dir: str,
     model_path: str,
     simulation_dir: str,
-    metric: Optional[DistanceMetric] = None
+    metric: Optional[DistanceMetric] = None,
+    files: Optional[list] = None,
+    pad: bool = False,
 ) -> None:
     """
     Loads a trained charset.model, reconstructs all images in dataset_dir,
@@ -81,7 +83,8 @@ def run_simulation(
     os.makedirs(simulation_dir, exist_ok=True)
     
     # 4. Load dataset images
-    files = sorted([f for f in os.listdir(dataset_dir) if f.lower().endswith('.png')])
+    if files is None:
+        files = sorted([f for f in os.listdir(dataset_dir) if f.lower().endswith('.png')])
     if not files:
         raise ValueError(f"No PNG files found in dataset directory: {dataset_dir}")
         
@@ -93,10 +96,16 @@ def run_simulation(
                 continue
                 
             w, h = img.size
-            if w % mode_spec.block_width != 0 or h % 8 != 0:
-                continue
-                
             img_data = np.array(img)
+            if pad:
+                w = -(-w // mode_spec.block_width) * mode_spec.block_width
+                h = -(-h // 8) * 8
+                if img_data.shape != (h, w):
+                    padded = np.zeros((h, w), dtype=np.uint8)
+                    padded[:img_data.shape[0], :img_data.shape[1]] = img_data
+                    img_data = padded
+            elif w % mode_spec.block_width != 0 or h % 8 != 0:
+                continue
             
             # Split to blocks: (N, 8, 4)
             blocks = split_to_blocks(img_data, block_width=mode_spec.block_width)

@@ -40,5 +40,6 @@ py-modules = [
     "video_mode",
     "benchmark",
     "fit",
+    "groups",
     "generate_data"
 ]

@@ -342,3 +342,7 @@ Dostępna w `train` i `benchmark`. Zamiast liczyć różniące się piksele, por
 * `--pin PLIK` – glify, które muszą pozostać bez zmian (font, cyfry, HUD): indeksowany `.png` w trybie docelowym albo surowy `.bin`/`.fnt`. Zajmują kody znaków od 0.
 
 Zalecane dla grafiki z ditheringiem: `--algorithm kmeans --metric perceptual --refine`. Wyniki: `benchmarks/STEP3-optimizer.md`.
+
+### Zestawy znaków per ekran / grupa ekranów (`train-groups`)
+
+`train-groups <dataset> <output>` trenuje osobny charset dla każdego ekranu (domyślnie), dla `--groups N` automatycznie dobranych grup podobnych ekranów albo dla grup z pliku `--group-file` (linie `nazwa: a.png b.png`). Każda grupa dostaje własny katalog z modelem, eksportem i mapami ekranu (`simulation/*_screen.bin`, `*_screen.asm`); podsumowanie w `groups.json` i `groups_report.txt`. Przyjmuje te same opcje treningu co `train` oraz `--pattern` i `--pad`. Wyniki: `benchmarks/STEP4-groups.md`.

@@ -1,4 +1,5 @@
 import os
+import copy
 import fnmatch
 from typing import List, Tuple, Optional
 import numpy as np
@@ -96,3 +97,16 @@ class Dataset:
                 
         if all_blocks:
             self.blocks = np.vstack(all_blocks)
+
+    def subset(self, indices) -> "Dataset":
+        """Returns a copy of this dataset that holds only the images at the given indices."""
+        sub = copy.copy(self)
+        indices = list(indices)
+        sub.images = [self.images[i] for i in indices]
+        sub.filenames = [self.filenames[i] for i in indices]
+        sub.image_shapes = [self.image_shapes[i] for i in indices]
+        if sub.images:
+            sub.blocks = np.vstack([split_to_blocks(img, block_width=self.block_width) for img in sub.images])
+        else:
+            sub.blocks = np.empty((0, 8, self.block_width), dtype=np.uint8)
+        return sub

@@ -9,20 +9,8 @@ from exporter import save_model, export_all
 from simulator import run_simulation
 from video_mode import get_mode_spec
 
-def handle_train(args) -> None:
-    print(f"Loading and validating dataset from '{args.dataset}'...")
-    try:
-        dataset = Dataset(args.dataset, mode=args.mode)
-    except Exception as e:
-        print(f"Error loading dataset: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    mode_spec = get_mode_spec(args.mode)
-    print(
-        f"Target mode: {mode_spec.display_name} "
-        f"({mode_spec.bits_per_pixel} bpp, block width {mode_spec.block_width})"
-    )
-
+def _check_mode_and_metric(args, dataset, mode_spec):
+    """Validates mode/metric options and builds the distance metric. Returns (metric, metric_config)."""
     if mode_spec.supports_pf3_banking and args.glyphs > mode_spec.max_unique_glyphs:
         print(
             f"Error: mode '{args.mode}' supports at most {mode_spec.max_unique_glyphs} unique glyphs "
@@ -30,8 +18,6 @@ def handle_train(args) -> None:
             file=sys.stderr,
         )
         sys.exit(1)
-        
-    print(f"Dataset loaded. Total images: {len(dataset.images)}, Total blocks: {len(dataset.blocks)}")
 
     if args.cost_matrix is not None and args.cost_matrix.shape[0] != dataset.palette_size:
         print(
@@ -40,8 +26,7 @@ def handle_train(args) -> None:
             file=sys.stderr,
         )
         sys.exit(1)
-    
-    # Setup distance metric
+
     metric_config = None
     if args.metric == "perceptual":
         if args.cost_matrix is not None:
@@ -62,20 +47,26 @@ def handle_train(args) -> None:
     else:
         print("Using metric: Hamming Distance")
         metric = HammingMetric()
-        
+    return metric, metric_config
+
+
+def _load_pins(args):
+    if not args.pin:
+        return None
+    try:
+        fixed = load_pinned_glyphs(args.pin, args.mode)
+    except Exception as e:
+        print(f"Error loading pinned glyphs: {e}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Pinned glyphs: {len(fixed)} from '{args.pin}' (character codes 0..{len(fixed) - 1})")
+    return fixed
+
+
+def _train_and_save(args, dataset, metric, metric_config, fixed, output_dir):
+    """Fits a charset on the dataset's blocks and saves output_dir/charset.model. Returns the centroids."""
     algo_name = "K-Means" if args.algorithm == "kmeans" else "K-Medoids"
     print(f"Using algorithm: {algo_name} (max iterations: {args.max_iters}, init: {args.init}, restarts: {args.restarts})")
-
-    fixed = None
-    if args.pin:
-        try:
-            fixed = load_pinned_glyphs(args.pin, args.mode)
-        except Exception as e:
-            print(f"Error loading pinned glyphs: {e}", file=sys.stderr)
-            sys.exit(1)
-        print(f"Pinned glyphs: {len(fixed)} from '{args.pin}' (character codes 0..{len(fixed) - 1})")
-
-    print(f"Training started (target glyph count: {args.glyphs})...")
+    print(f"Training started (target glyph count: {args.glyphs}, blocks: {len(dataset.blocks)})...")
     try:
         glyphs, iterations = fit_charset(
             dataset.blocks,
@@ -104,28 +95,20 @@ def handle_train(args) -> None:
     dists = metric.compute_distances_batch(dataset.blocks, centroids)
     labels = np.argmin(dists, axis=1)
     errors = dists[np.arange(len(dataset.blocks)), labels]
-    
-    avg_error = float(np.mean(errors))
-    max_error = float(np.max(errors))
-    
-    # Recalculate usage count and error in glyph objects
+
     for idx, g in enumerate(glyphs):
         cluster_mask = (labels == idx)
         g.usage_count = int(np.sum(cluster_mask))
-        if g.usage_count > 0:
-            g.total_error = float(np.sum(errors[cluster_mask]))
-        else:
-            g.total_error = 0.0
-            
+        g.total_error = float(np.sum(errors[cluster_mask])) if g.usage_count > 0 else 0.0
+
     metrics_dict = {
-        "average_reconstruction_error": avg_error,
-        "maximum_reconstruction_error": max_error,
+        "average_reconstruction_error": float(np.mean(errors)),
+        "maximum_reconstruction_error": float(np.max(errors)),
         "total_blocks": len(dataset.blocks),
         "total_images": len(dataset.images)
     }
-    
-    # Save the model
-    model_path = os.path.join(args.output, "charset.model")
+
+    model_path = os.path.join(output_dir, "charset.model")
     print(f"Saving serialized model to '{model_path}'...")
     try:
         save_model(
@@ -143,6 +126,97 @@ def handle_train(args) -> None:
     except Exception as e:
         print(f"Error saving model: {e}", file=sys.stderr)
         sys.exit(1)
+    return centroids
+
+
+def handle_train(args) -> None:
+    print(f"Loading and validating dataset from '{args.dataset}'...")
+    try:
+        dataset = Dataset(args.dataset, mode=args.mode)
+    except Exception as e:
+        print(f"Error loading dataset: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    mode_spec = get_mode_spec(args.mode)
+    print(
+        f"Target mode: {mode_spec.display_name} "
+        f"({mode_spec.bits_per_pixel} bpp, block width {mode_spec.block_width})"
+    )
+    print(f"Dataset loaded. Total images: {len(dataset.images)}, Total blocks: {len(dataset.blocks)}")
+    metric, metric_config = _check_mode_and_metric(args, dataset, mode_spec)
+    fixed = _load_pins(args)
+    _train_and_save(args, dataset, metric, metric_config, fixed, args.output)
+
+
+def handle_train_groups(args) -> None:
+    import json
+    from benchmark import evaluate_charset
+    from groups import resolve_groups
+
+    print(f"Loading and validating dataset from '{args.dataset}'...")
+    try:
+        dataset = Dataset(args.dataset, mode=args.mode, pad=args.pad, pattern=args.pattern)
+    except Exception as e:
+        print(f"Error loading dataset: {e}", file=sys.stderr)
+        sys.exit(1)
+    mode_spec = get_mode_spec(args.mode)
+    print(f"Dataset loaded. Total images: {len(dataset.images)}, Total blocks: {len(dataset.blocks)}")
+    metric, metric_config = _check_mode_and_metric(args, dataset, mode_spec)
+    fixed = _load_pins(args)
+
+    try:
+        if not args.group_file and args.groups and args.groups < len(dataset.images):
+            print(f"Finding {args.groups} groups of similar screens...")
+        groups = resolve_groups(
+            dataset, metric, args.glyphs,
+            groups=args.groups, group_file=args.group_file, fixed_glyphs=fixed, log=print,
+        )
+    except (ValueError, OSError) as e:
+        print(f"Error forming groups: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    summary = []
+    for name, members in groups:
+        sub = dataset.subset(members)
+        group_dir = os.path.join(args.output, name)
+        print(f"\n=== Group '{name}': {', '.join(sub.filenames)} ===")
+        centroids = _train_and_save(args, sub, metric, metric_config, fixed, group_dir)
+        model_path = os.path.join(group_dir, "charset.model")
+        export_all(model_path, group_dir)
+        run_simulation(args.dataset, model_path, os.path.join(group_dir, "simulation"),
+                       files=sub.filenames, pad=args.pad)
+        ev = evaluate_charset(sub, centroids, metric)
+        summary.append({
+            "group": name,
+            "images": sub.filenames,
+            "pixel_error_pct": ev["pixel_error_pct"],
+            "perceptual_error": ev["perceptual_error"],
+            "unused_glyphs": ev["unused_glyphs"],
+            "pixels": int(sum(img.size for img in sub.images)),
+        })
+
+    total_pixels = sum(g["pixels"] for g in summary)
+    overall = {
+        "groups": len(summary),
+        "charset_bytes": len(summary) * args.glyphs * 8,
+        "pixel_error_pct": sum(g["pixel_error_pct"] * g["pixels"] for g in summary) / total_pixels,
+        "perceptual_error": sum(g["perceptual_error"] * g["pixels"] for g in summary) / total_pixels,
+    }
+    os.makedirs(args.output, exist_ok=True)
+    with open(os.path.join(args.output, "groups.json"), "w", encoding="utf-8") as f:
+        json.dump({"overall": overall, "groups": summary}, f, indent=2)
+
+    lines = [f"{'group':<16}{'pixel_err%':>12}{'perceptual':>12}  images"]
+    for g in summary:
+        lines.append(f"{g['group']:<16}{g['pixel_error_pct']:>12.2f}{g['perceptual_error']:>12.2f}  {' '.join(g['images'])}")
+    lines.append(f"{'overall':<16}{overall['pixel_error_pct']:>12.2f}{overall['perceptual_error']:>12.2f}"
+                 f"  {overall['groups']} charsets, {overall['charset_bytes']} bytes")
+    report = "\n".join(lines)
+    with open(os.path.join(args.output, "groups_report.txt"), "w", encoding="utf-8") as f:
+        f.write(report + "\n")
+    print("\n" + report)
+    print(f"\nPer-group charsets, exports and screen maps written to '{args.output}'.")
+
 
 def handle_export(args) -> None:
     model_path = os.path.join(args.output, "charset.model")
@@ -217,6 +291,8 @@ def main() -> None:
     
     if args.command == "train":
         handle_train(args)
+    elif args.command == "train-groups":
+        handle_train_groups(args)
     elif args.command == "export":
         handle_export(args)
     elif args.command == "simulate":
