@@ -1,0 +1,158 @@
+{
+  "dataset": "samples",
+  "mode": "antic2",
+  "algorithm": "kmedoids",
+  "glyphs": 128,
+  "optimize": false,
+  "total_images": 2,
+  "total_blocks": 1880,
+  "runs": [
+    {
+      "seed": 0,
+      "pixel_error_pct": 8.28873005319149,
+      "perceptual_error": 17.96430352393617,
+      "worst_block_pct": 35.9375,
+      "unused_glyphs": 1,
+      "iterations": 7,
+      "seconds": 0.21426892499999894,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 7.115625,
+          "perceptual_error": 16.06057291666667
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 9.621803977272727,
+          "perceptual_error": 20.127633759469695
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "pixel_error_pct": 8.31781914893617,
+      "perceptual_error": 18.015403368794324,
+      "worst_block_pct": 37.5,
+      "unused_glyphs": 0,
+      "iterations": 6,
+      "seconds": 0.19203573300001153,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 7.1328125,
+          "perceptual_error": 16.06278645833333
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 9.664417613636363,
+          "perceptual_error": 20.23428622159091
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "pixel_error_pct": 8.28374335106383,
+      "perceptual_error": 18.004806626773046,
+      "worst_block_pct": 35.9375,
+      "unused_glyphs": 0,
+      "iterations": 8,
+      "seconds": 0.2192946829999869,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 7.428125,
+          "perceptual_error": 16.8565625
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 9.256036931818182,
+          "perceptual_error": 19.30962949810606
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "pixel_error_pct": 8.27376994680851,
+      "perceptual_error": 17.963361591312054,
+      "worst_block_pct": 40.625,
+      "unused_glyphs": 0,
+      "iterations": 7,
+      "seconds": 0.17695624400005272,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 7.2515625,
+          "perceptual_error": 16.314244791666667
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 9.435369318181818,
+          "perceptual_error": 19.837357954545453
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "pixel_error_pct": 8.548038563829786,
+      "perceptual_error": 18.62836602393617,
+      "worst_block_pct": 39.0625,
+      "unused_glyphs": 0,
+      "iterations": 7,
+      "seconds": 0.1884129450000387,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 7.68125,
+          "perceptual_error": 17.34796875
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 9.533025568181818,
+          "perceptual_error": 20.083362926136363
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "pixel_error_pct": {
+      "mean": 8.342420212765957,
+      "std": 0.10384852910478408,
+      "min": 8.27376994680851,
+      "max": 8.548038563829786
+    },
+    "perceptual_error": {
+      "mean": 18.11524822695035,
+      "std": 0.2574140904406987,
+      "min": 17.963361591312054,
+      "max": 18.62836602393617
+    },
+    "worst_block_pct": {
+      "mean": 37.8125,
+      "std": 1.8221724671391564,
+      "min": 35.9375,
+      "max": 40.625
+    },
+    "unused_glyphs": {
+      "mean": 0.2,
+      "std": 0.4000000000000001,
+      "min": 0.0,
+      "max": 1.0
+    },
+    "seconds": {
+      "mean": 0.19819370600001776,
+      "std": 0.016051651663664138,
+      "min": 0.17695624400005272,
+      "max": 0.2192946829999869
+    }
+  },
+  "per_image_mean": {
+    "fk-1bit.png": {
+      "pixel_error_pct": 7.321875,
+      "perceptual_error": 16.528427083333334
+    },
+    "jw-1bit.png": {
+      "pixel_error_pct": 9.502130681818183,
+      "perceptual_error": 19.9184540719697
+    }
+  }
+}

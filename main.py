@@ -150,6 +150,33 @@ def handle_simulate(args) -> None:
         print(f"Error during simulation: {e}", file=sys.stderr)
         sys.exit(1)
 
+def handle_benchmark(args) -> None:
+    import json
+    from benchmark import run_benchmark, format_report
+    try:
+        result = run_benchmark(
+            args.dataset,
+            mode=args.mode,
+            algorithm=args.algorithm,
+            glyphs=args.glyphs,
+            max_iters=args.max_iters,
+            seeds=args.seeds,
+            cost_matrix=args.cost_matrix,
+            optimize=args.optimize,
+            optimization_threshold=args.optimization_threshold,
+            max_optimization_iters=args.max_optimization_iters,
+            pad=not args.no_pad,
+            pattern=args.pattern,
+        )
+    except Exception as e:
+        print(f"Error during benchmark: {e}", file=sys.stderr)
+        sys.exit(1)
+    print(format_report(result))
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as f:
+            json.dump(result.to_dict(), f, indent=2)
+        print(f"\nFull results saved to '{args.json}'.")
+
 def main() -> None:
     parser = get_parser()
     args = parser.parse_args()
@@ -160,6 +187,8 @@ def main() -> None:
         handle_export(args)
     elif args.command == "simulate":
         handle_simulate(args)
+    elif args.command == "benchmark":
+        handle_benchmark(args)
 
 if __name__ == "__main__":
     main()

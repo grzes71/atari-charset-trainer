@@ -315,3 +315,16 @@ Poniżej lista problemów, które najczęściej pojawiają się przy uruchamiani
 * Typowy objaw: `No PNG files found in directory: ...`
 * Przyczyna: zła ścieżka datasetu albo brak plików `.png`.
 * Naprawa: sprawdź ścieżkę i rozszerzenia plików wejściowych.
+
+---
+
+## Benchmark jakości (`benchmark`)
+
+Polecenie `benchmark` trenuje charset kilka razy ze stałymi ziarnami losowymi i raportuje jakość rekonstrukcji, aby można było porównywać zmiany w algorytmach:
+
+```bash
+python main.py benchmark samples --pattern 'fk-?.png' --algorithm kmedoids --seeds 0,1,2,3,4 --json wynik.json
+python main.py benchmark samples --mode antic2 --pattern '*1bit.png'
+```
+
+Raportowane miary (mniej = lepiej): `pixel_error_pct` (odsetek błędnych pikseli), `perceptual_error` (średnia różnica jasności 0..255 po rozmyciu 3x3, mniej wrażliwa na dithering), `worst_block_pct` (najgorszy blok) i `unused_glyphs`. Obrazy o wymiarach niepodzielnych przez rozmiar bloku są domyślnie dopełniane indeksem 0 (`--no-pad` wyłącza). Wyniki bazowe: `benchmarks/BASELINE.md`.

@@ -38,5 +38,6 @@ py-modules = [
     "main",
     "atari_charset_trainer",
     "video_mode",
+    "benchmark",
     "generate_data"
 ]

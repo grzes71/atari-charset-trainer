@@ -23,6 +23,16 @@ def parse_cost_matrix(matrix_str: str) -> np.ndarray:
             f"Invalid cost matrix format: {e}. Example formats: '0,1;1,0' or '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0'"
         )
 
+def parse_seeds(seeds_str: str) -> list:
+    """Parses a comma-separated list of integer seeds, e.g. '0,1,2'."""
+    try:
+        seeds = [int(x) for x in seeds_str.split(",") if x.strip()]
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"Invalid seed list: {e}. Example: '0,1,2'")
+    if not seeds:
+        raise argparse.ArgumentTypeError("Seed list must not be empty.")
+    return seeds
+
 def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Atari ANTIC 4/5 Charset Trainer framework."
@@ -95,4 +105,31 @@ def get_parser() -> argparse.ArgumentParser:
     simulate_parser.add_argument("model", help="Path to the charset.model file")
     simulate_parser.add_argument("simulation", help="Path to directory where simulation PNGs will be saved")
     
+    # Benchmark command
+    bench_parser = subparsers.add_parser(
+        "benchmark",
+        help="Train with fixed seeds and report reconstruction quality (for comparing trainer changes)"
+    )
+    bench_parser.add_argument("dataset", help="Path to input directory containing PNG images")
+    bench_parser.add_argument("--mode", choices=["antic45", "antic2"], default="antic45",
+                              help="Target character mode (default: antic45)")
+    bench_parser.add_argument("--algorithm", choices=["kmeans", "kmedoids"], default="kmeans",
+                              help="Clustering algorithm to use (default: kmeans)")
+    bench_parser.add_argument("--glyphs", type=int, default=128, help="Number of glyphs (default: 128)")
+    bench_parser.add_argument("--max-iters", type=int, default=100, help="Maximum training iterations (default: 100)")
+    bench_parser.add_argument("--seeds", type=parse_seeds, default=[0, 1, 2],
+                              help="Comma-separated random seeds, one training run each (default: 0,1,2)")
+    bench_parser.add_argument("--cost-matrix", type=parse_cost_matrix, default=None,
+                              help="Square cost matrix for Weighted Palette Distance (default: Hamming)")
+    bench_parser.add_argument("--optimize", action="store_true", help="Run the weak-glyph optimizer after training")
+    bench_parser.add_argument("--optimization-threshold", type=int, default=0,
+                              help="Usage threshold for weak glyphs (default: 0)")
+    bench_parser.add_argument("--max-optimization-iters", type=int, default=10,
+                              help="Maximum optimization iterations (default: 10)")
+    bench_parser.add_argument("--no-pad", action="store_true",
+                              help="Reject images whose size is not a block multiple instead of padding them")
+    bench_parser.add_argument("--pattern", default="*.png",
+                              help="Filename glob selecting images in the dataset folder, e.g. 'fk-?.png' (default: *.png)")
+    bench_parser.add_argument("--json", default=None, help="Optional path to save full results as JSON")
+
     return parser

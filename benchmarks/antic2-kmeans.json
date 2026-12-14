@@ -1,0 +1,158 @@
+{
+  "dataset": "samples",
+  "mode": "antic2",
+  "algorithm": "kmeans",
+  "glyphs": 128,
+  "optimize": false,
+  "total_images": 2,
+  "total_blocks": 1880,
+  "runs": [
+    {
+      "seed": 0,
+      "pixel_error_pct": 7.81998005319149,
+      "perceptual_error": 16.99976451684397,
+      "worst_block_pct": 35.9375,
+      "unused_glyphs": 0,
+      "iterations": 9,
+      "seconds": 0.16310920000000806,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.8890625,
+          "perceptual_error": 15.618307291666667
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 8.877840909090908,
+          "perceptual_error": 18.569602272727273
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "pixel_error_pct": 7.839095744680851,
+      "perceptual_error": 17.37206338652482,
+      "worst_block_pct": 37.5,
+      "unused_glyphs": 0,
+      "iterations": 11,
+      "seconds": 0.1834161060000099,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.8625,
+          "perceptual_error": 15.7196875
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 8.948863636363637,
+          "perceptual_error": 19.249763257575754
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "pixel_error_pct": 7.74185505319149,
+      "perceptual_error": 16.92911957003546,
+      "worst_block_pct": 35.9375,
+      "unused_glyphs": 0,
+      "iterations": 11,
+      "seconds": 0.20460524899999655,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.8140625,
+          "perceptual_error": 15.510286458333333
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 8.796164772727273,
+          "perceptual_error": 18.541429924242426
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "pixel_error_pct": 7.6953125,
+      "perceptual_error": 16.89426806294326,
+      "worst_block_pct": 34.375,
+      "unused_glyphs": 0,
+      "iterations": 9,
+      "seconds": 0.14817326700000422,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.7078125,
+          "perceptual_error": 15.105651041666667
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 8.817471590909092,
+          "perceptual_error": 18.926787405303028
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "pixel_error_pct": 7.780086436170213,
+      "perceptual_error": 17.208873559397162,
+      "worst_block_pct": 37.5,
+      "unused_glyphs": 0,
+      "iterations": 14,
+      "seconds": 0.2730420000000038,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.9171875,
+          "perceptual_error": 15.829036458333333
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 8.760653409090908,
+          "perceptual_error": 18.77687026515152
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "pixel_error_pct": {
+      "mean": 7.775265957446808,
+      "std": 0.052164495574264114,
+      "min": 7.6953125,
+      "max": 7.839095744680851
+    },
+    "perceptual_error": {
+      "mean": 17.080817819148937,
+      "std": 0.1819917917191066,
+      "min": 16.89426806294326,
+      "max": 17.37206338652482
+    },
+    "worst_block_pct": {
+      "mean": 36.25,
+      "std": 1.1692679333668567,
+      "min": 34.375,
+      "max": 37.5
+    },
+    "unused_glyphs": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "seconds": {
+      "mean": 0.1944691644000045,
+      "std": 0.043647126568599676,
+      "min": 0.14817326700000422,
+      "max": 0.2730420000000038
+    }
+  },
+  "per_image_mean": {
+    "fk-1bit.png": {
+      "pixel_error_pct": 6.838125,
+      "perceptual_error": 15.55659375
+    },
+    "jw-1bit.png": {
+      "pixel_error_pct": 8.840198863636363,
+      "perceptual_error": 18.812890625
+    }
+  }
+}
