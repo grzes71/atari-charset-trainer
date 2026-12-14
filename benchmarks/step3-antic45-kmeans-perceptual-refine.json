@@ -1,0 +1,249 @@
+{
+  "dataset": "samples",
+  "mode": "antic45",
+  "algorithm": "kmeans",
+  "metric": "perceptual",
+  "init": "kmeans++",
+  "restarts": 1,
+  "refine": true,
+  "glyphs": 128,
+  "optimize": false,
+  "total_images": 5,
+  "total_blocks": 4800,
+  "runs": [
+    {
+      "seed": 0,
+      "pixel_error_pct": 15.881510416666666,
+      "perceptual_error": 15.66323715060764,
+      "worst_block_pct": 65.625,
+      "unused_glyphs": 0,
+      "iterations": 18,
+      "seconds": 6.812678322000011,
+      "images": [
+        {
+          "filename": "fk-1.png",
+          "pixel_error_pct": 19.140625,
+          "perceptual_error": 20.266227680121528
+        },
+        {
+          "filename": "fk-2.png",
+          "pixel_error_pct": 21.689453125,
+          "perceptual_error": 20.682987890625
+        },
+        {
+          "filename": "fk-3.png",
+          "pixel_error_pct": 10.045572916666666,
+          "perceptual_error": 10.875731564670138
+        },
+        {
+          "filename": "fk-4.png",
+          "pixel_error_pct": 13.203125,
+          "perceptual_error": 13.084090679253473
+        },
+        {
+          "filename": "fk-5.png",
+          "pixel_error_pct": 15.328776041666666,
+          "perceptual_error": 13.407147938368057
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "pixel_error_pct": 15.852864583333334,
+      "perceptual_error": 15.817345431857639,
+      "worst_block_pct": 65.625,
+      "unused_glyphs": 0,
+      "iterations": 22,
+      "seconds": 6.790773609000013,
+      "images": [
+        {
+          "filename": "fk-1.png",
+          "pixel_error_pct": 19.130859375,
+          "perceptual_error": 20.303932454427084
+        },
+        {
+          "filename": "fk-2.png",
+          "pixel_error_pct": 21.507161458333332,
+          "perceptual_error": 20.82203976779514
+        },
+        {
+          "filename": "fk-3.png",
+          "pixel_error_pct": 10.309244791666666,
+          "perceptual_error": 11.471961317274303
+        },
+        {
+          "filename": "fk-4.png",
+          "pixel_error_pct": 13.287760416666666,
+          "perceptual_error": 13.152135828993057
+        },
+        {
+          "filename": "fk-5.png",
+          "pixel_error_pct": 15.029296875,
+          "perceptual_error": 13.336657790798613
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "pixel_error_pct": 16.207682291666668,
+      "perceptual_error": 15.990846994357641,
+      "worst_block_pct": 65.625,
+      "unused_glyphs": 0,
+      "iterations": 18,
+      "seconds": 6.0505237159999865,
+      "images": [
+        {
+          "filename": "fk-1.png",
+          "pixel_error_pct": 19.296875,
+          "perceptual_error": 20.25786334635417
+        },
+        {
+          "filename": "fk-2.png",
+          "pixel_error_pct": 21.946614583333332,
+          "perceptual_error": 21.143803157552085
+        },
+        {
+          "filename": "fk-3.png",
+          "pixel_error_pct": 10.80078125,
+          "perceptual_error": 11.564958637152777
+        },
+        {
+          "filename": "fk-4.png",
+          "pixel_error_pct": 13.408203125,
+          "perceptual_error": 13.177253949652776
+        },
+        {
+          "filename": "fk-5.png",
+          "pixel_error_pct": 15.5859375,
+          "perceptual_error": 13.810355881076388
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "pixel_error_pct": 15.936197916666666,
+      "perceptual_error": 16.003629212239584,
+      "worst_block_pct": 65.625,
+      "unused_glyphs": 0,
+      "iterations": 26,
+      "seconds": 7.430044895999998,
+      "images": [
+        {
+          "filename": "fk-1.png",
+          "pixel_error_pct": 19.759114583333332,
+          "perceptual_error": 20.508601378038197
+        },
+        {
+          "filename": "fk-2.png",
+          "pixel_error_pct": 21.419270833333332,
+          "perceptual_error": 20.946092252604164
+        },
+        {
+          "filename": "fk-3.png",
+          "pixel_error_pct": 10.022786458333334,
+          "perceptual_error": 11.244399153645833
+        },
+        {
+          "filename": "fk-4.png",
+          "pixel_error_pct": 13.092447916666666,
+          "perceptual_error": 13.316754286024304
+        },
+        {
+          "filename": "fk-5.png",
+          "pixel_error_pct": 15.387369791666666,
+          "perceptual_error": 14.002298990885416
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "pixel_error_pct": 16.008463541666668,
+      "perceptual_error": 15.70342633029514,
+      "worst_block_pct": 75.0,
+      "unused_glyphs": 0,
+      "iterations": 15,
+      "seconds": 6.003158692999989,
+      "images": [
+        {
+          "filename": "fk-1.png",
+          "pixel_error_pct": 19.303385416666668,
+          "perceptual_error": 20.13525654296875
+        },
+        {
+          "filename": "fk-2.png",
+          "pixel_error_pct": 22.034505208333332,
+          "perceptual_error": 20.655559928385415
+        },
+        {
+          "filename": "fk-3.png",
+          "pixel_error_pct": 10.498046875,
+          "perceptual_error": 11.587779546440972
+        },
+        {
+          "filename": "fk-4.png",
+          "pixel_error_pct": 13.050130208333334,
+          "perceptual_error": 12.734261371527777
+        },
+        {
+          "filename": "fk-5.png",
+          "pixel_error_pct": 15.15625,
+          "perceptual_error": 13.404274262152777
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "pixel_error_pct": {
+      "mean": 15.97734375,
+      "std": 0.12680406580469264,
+      "min": 15.852864583333334,
+      "max": 16.207682291666668
+    },
+    "perceptual_error": {
+      "mean": 15.835697023871528,
+      "std": 0.1413134518909968,
+      "min": 15.66323715060764,
+      "max": 16.003629212239584
+    },
+    "worst_block_pct": {
+      "mean": 67.5,
+      "std": 3.75,
+      "min": 65.625,
+      "max": 75.0
+    },
+    "unused_glyphs": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "seconds": {
+      "mean": 6.617435847199999,
+      "std": 0.5342705038643466,
+      "min": 6.003158692999989,
+      "max": 7.430044895999998
+    }
+  },
+  "per_image_mean": {
+    "fk-1.png": {
+      "pixel_error_pct": 19.326171875,
+      "perceptual_error": 20.294376280381947
+    },
+    "fk-2.png": {
+      "pixel_error_pct": 21.719401041666664,
+      "perceptual_error": 20.850096599392362
+    },
+    "fk-3.png": {
+      "pixel_error_pct": 10.335286458333332,
+      "perceptual_error": 11.348966043836805
+    },
+    "fk-4.png": {
+      "pixel_error_pct": 13.208333333333332,
+      "perceptual_error": 13.09289922309028
+    },
+    "fk-5.png": {
+      "pixel_error_pct": 15.297526041666666,
+      "perceptual_error": 13.592146972656248
+    }
+  }
+}

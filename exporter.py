@@ -32,7 +32,8 @@ def save_model(
     algorithm: str,
     total_iterations: int,
     training_metrics: dict,
-    cost_matrix: Optional[np.ndarray] = None
+    cost_matrix: Optional[np.ndarray] = None,
+    metric_config: Optional[dict] = None
 ) -> None:
     """Serializes the trained charset and metadata to a JSON model file."""
     mode_spec = get_mode_spec(mode)
@@ -43,6 +44,7 @@ def save_model(
         "total_iterations": total_iterations,
         "colormap": list(colormap),
         "cost_matrix": cost_matrix.tolist() if cost_matrix is not None else None,
+        "metric": metric_config,
         "metrics": training_metrics,
         "glyphs": [
             {

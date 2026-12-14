@@ -315,3 +315,34 @@ Poniżej lista problemów, które najczęściej pojawiają się przy uruchamiani
 * Typowy objaw: `No PNG files found in directory: ...`
 * Przyczyna: zła ścieżka datasetu albo brak plików `.png`.
 * Naprawa: sprawdź ścieżkę i rozszerzenia plików wejściowych.
+
+---
+
+## Benchmark jakości (`benchmark`)
+
+Polecenie `benchmark` trenuje charset kilka razy ze stałymi ziarnami losowymi i raportuje jakość rekonstrukcji, aby można było porównywać zmiany w algorytmach:
+
+```bash
+python main.py benchmark samples --pattern 'fk-?.png' --algorithm kmedoids --seeds 0,1,2,3,4 --json wynik.json
+python main.py benchmark samples --mode antic2 --pattern '*1bit.png'
+```
+
+Raportowane miary (mniej = lepiej): `pixel_error_pct` (odsetek błędnych pikseli), `perceptual_error` (średnia różnica jasności 0..255 po rozmyciu 3x3, mniej wrażliwa na dithering), `worst_block_pct` (najgorszy blok) i `unused_glyphs`. Obrazy o wymiarach niepodzielnych przez rozmiar bloku są domyślnie dopełniane indeksem 0 (`--no-pad` wyłącza). Wyniki bazowe: `benchmarks/BASELINE.md`.
+
+### Metryka percepcyjna (`--metric perceptual`)
+
+Dostępna w `train` i `benchmark`. Zamiast liczyć różniące się piksele, porównuje rozmyte kolory bloków (z uwzględnieniem podwójnej szerokości pikseli w ANTIC 4/5), dzięki czemu lepiej zachowuje ton i fakturę obrazów z ditheringiem. Parametry: `--blur 1.5` (siła rozmycia w pikselach ekranu, 0 = brak) i `--hamming-weight 0.25` (waga dokładnego dopasowania pikseli). Metryka zapisywana jest w `charset.model`, więc `simulate` używa jej automatycznie. Wyniki: `benchmarks/STEP2-perceptual.md`.
+
+### Optymalizacja (krok 3)
+
+* K-Means wybiera teraz dla każdego piksela glifu kolor o najniższym łącznym koszcie w klastrze (głosowanie większościowe), zamiast zaokrąglać średnią indeksów palety.
+* `--init kmeans++|random` – sposób wyboru glifów startowych (domyślnie `kmeans++`).
+* `--restarts N` – N treningów z różnych punktów startowych, zachowywany jest najlepszy.
+* `--refine` (`--refine-passes 5`) – dopracowanie glifów piksel po pikselu po klasteryzacji; działa z każdą metryką.
+* `--pin PLIK` – glify, które muszą pozostać bez zmian (font, cyfry, HUD): indeksowany `.png` w trybie docelowym albo surowy `.bin`/`.fnt`. Zajmują kody znaków od 0.
+
+Zalecane dla grafiki z ditheringiem: `--algorithm kmeans --metric perceptual --refine`. Wyniki: `benchmarks/STEP3-optimizer.md`.
+
+### Zestawy znaków per ekran / grupa ekranów (`train-groups`)
+
+`train-groups <dataset> <output>` trenuje osobny charset dla każdego ekranu (domyślnie), dla `--groups N` automatycznie dobranych grup podobnych ekranów albo dla grup z pliku `--group-file` (linie `nazwa: a.png b.png`). Każda grupa dostaje własny katalog z modelem, eksportem i mapami ekranu (`simulation/*_screen.bin`, `*_screen.asm`); podsumowanie w `groups.json` i `groups_report.txt`. Przyjmuje te same opcje treningu co `train` oraz `--pattern` i `--pad`. Wyniki: `benchmarks/STEP4-groups.md`.

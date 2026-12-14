@@ -4,7 +4,7 @@ from typing import Optional, Tuple
 import numpy as np
 from PIL import Image
 from blocks import split_to_blocks, reconstruct_from_blocks
-from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric
+from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric, metric_from_config
 from video_mode import get_mode_spec
 
 
@@ -18,7 +18,9 @@ def run_simulation(
     dataset_dir: str,
     model_path: str,
     simulation_dir: str,
-    metric: Optional[DistanceMetric] = None
+    metric: Optional[DistanceMetric] = None,
+    files: Optional[list] = None,
+    pad: bool = False,
 ) -> None:
     """
     Loads a trained charset.model, reconstructs all images in dataset_dir,
@@ -61,12 +63,13 @@ def run_simulation(
     
     # 2. Setup the distance metric
     if metric is None:
-        # Check if cost matrix is stored in model
-        if "cost_matrix" in model_data and model_data["cost_matrix"] is not None:
-            cost_matrix = np.array(model_data["cost_matrix"], dtype=float)
-            metric = WeightedPaletteMetric(cost_matrix)
-        else:
-            metric = HammingMetric()
+        # Rebuild the metric the model was trained with (perceptual, weighted palette or Hamming)
+        metric = metric_from_config(
+            model_data.get("metric"),
+            colormap_flat,
+            mode_spec.palette_size,
+            cost_matrix=model_data.get("cost_matrix"),
+        )
             
     # Determine max cost for normalization in heatmap
     if isinstance(metric, WeightedPaletteMetric):
@@ -80,7 +83,8 @@ def run_simulation(
     os.makedirs(simulation_dir, exist_ok=True)
     
     # 4. Load dataset images
-    files = sorted([f for f in os.listdir(dataset_dir) if f.lower().endswith('.png')])
+    if files is None:
+        files = sorted([f for f in os.listdir(dataset_dir) if f.lower().endswith('.png')])
     if not files:
         raise ValueError(f"No PNG files found in dataset directory: {dataset_dir}")
         
@@ -92,10 +96,16 @@ def run_simulation(
                 continue
                 
             w, h = img.size
-            if w % mode_spec.block_width != 0 or h % 8 != 0:
-                continue
-                
             img_data = np.array(img)
+            if pad:
+                w = -(-w // mode_spec.block_width) * mode_spec.block_width
+                h = -(-h // 8) * 8
+                if img_data.shape != (h, w):
+                    padded = np.zeros((h, w), dtype=np.uint8)
+                    padded[:img_data.shape[0], :img_data.shape[1]] = img_data
+                    img_data = padded
+            elif w % mode_spec.block_width != 0 or h % 8 != 0:
+                continue
             
             # Split to blocks: (N, 8, 4)
             blocks = split_to_blocks(img_data, block_width=mode_spec.block_width)
