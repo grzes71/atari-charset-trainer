@@ -9,6 +9,13 @@ Obsługiwane tryby:
 
 Projekt został zaprojektowany z myślą o maksymalnej elastyczności (wymienne metryki odległości, algorytmy uczące, optymalizatory) oraz pełnej zgodności z ograniczeniami sprzętowymi układu graficznego ANTIC.
 
+**Szybki start (zalecane ustawienia dla grafiki z ditheringiem):**
+```bash
+python main.py train obrazy/ wynik/ --algorithm kmeans --metric perceptual --refine
+python main.py export wynik/
+python main.py simulate obrazy/ wynik/charset.model symulacja/
+```
+
 ---
 
 ## Główne cechy
@@ -21,9 +28,14 @@ Projekt został zaprojektowany z myślą o maksymalnej elastyczności (wymienne 
 * **Wymienne metryki odległości (Similarity Metrics)**:
   * **Odległość Hamminga** – proste porównanie dopasowania pikseli.
   * **Ważona odległość palety** – możliwość zdefiniowania własnej macierzy kosztów przejść między kolorami.
+  * **Metryka percepcyjna** (`--metric perceptual`) – porównuje rozmyte kolory bloków, dzięki czemu lepiej zachowuje ton i fakturę obrazów z ditheringiem.
 * **Zaawansowane algorytmy klasyfikacji**:
-  * **K-Means (Lloyd's)** – z kwantyzacją centroidów zmiennoprzecinkowych do dyskretnych indeksów palety po każdym kroku aktualizacji.
+  * **K-Means (Lloyd's)** – każdy piksel glifu przyjmuje kolor o najniższym łącznym koszcie w klastrze (dla Hamminga: głosowanie większościowe); start `kmeans++` lub losowy, opcjonalne restarty.
   * **K-Medoids** – wybór reprezentanta klastra będącego rzeczywistym blokiem z obrazu (optymalizacja czasowo-pamięciowa CLARA dla dużych klastrów).
+* **Dopracowanie glifów piksel po pikselu** (`--refine`) – lokalne przeszukiwanie po klasteryzacji, działa z każdą metryką, nigdy nie zwiększa błędu.
+* **Glify przypięte** (`--pin`) – font, cyfry lub elementy HUD z pliku `.png` lub `.bin`, które pozostają niezmienione.
+* **Charsety per ekran / grupa ekranów** (`train-groups`) – osobny zestaw znaków dla każdego ekranu, automatycznie dobranych grup podobnych ekranów lub grup z pliku.
+* **Benchmark jakości** (`benchmark`) – powtarzalny pomiar jakości rekonstrukcji ze stałymi ziarnami losowymi.
 * **Iteracyjny optymalizator słabych glifów**:
   * Wykrywanie nieużywanych (`usage_count = 0`) lub rzadko używanych glifów.
   * Zastępowanie ich nowymi wzorcami pobieranymi z najgorzej zrekonstruowanych obszarów datasetu.
@@ -46,15 +58,22 @@ Aplikacja ma modularną strukturę zgodną z programowaniem obiektowym (OOP):
 blocks.py                 # Podział obrazów na bloki Wx8 i rekonstrukcja obrazu z bloków
 glyph.py                  # Reprezentacja pojedynczego glifu (wyliczanie złożoności, mapy krawędzi, histogramu)
 dataset.py                # Ładowanie i rygorystyczna walidacja plików PNG
-metrics.py                # Definicje metryk odległości (Hamming, Weighted Palette)
-trainer.py                # Implementacje algorytmów KMeans i KMedoids
+metrics.py                # Definicje metryk odległości (Hamming, Weighted Palette, Perceptual)
+trainer.py                # Implementacje algorytmów KMeans i KMedoids (inicjalizacja kmeans++, glify przypięte)
 optimizer.py              # Iteracyjny optymalizator słabych/nieużywanych glifów
+fit.py                    # Wspólny potok treningu: restarty, --refine, ładowanie glifów przypiętych (--pin)
+groups.py                 # Charsety per ekran / grupa ekranów (automatyczne grupowanie, plik grup)
+benchmark.py              # Powtarzalny benchmark jakości rekonstrukcji
+video_mode.py             # Parametry trybów (szerokość bloku, bpp, proporcje piksela)
 simulator.py              # Generowanie plików symulacji i porównań graficznych
 exporter.py               # Serializacja modelu JSON oraz eksport do .bin, .asm, .dta, .png
 cli.py                    # Konfiguracja parsera linii poleceń (argparse)
 main.py                   # Główny skrypt wejściowy (python main.py)
 atari_charset_trainer.py  # Punkt wejścia dla modułu (python -m atari_charset_trainer)
 tests/                    # Testy jednostkowe
+samples/                  # Przykładowe obrazy treningowe (4-kolorowe fk-1..fk-5, 2-kolorowe *-1bit)
+benchmarks/               # Wyniki benchmarków i obrazy porównawcze dla kolejnych usprawnień
+experiments/              # Eksperymenty poza głównym narzędziem (np. charset uczony gradientowo, wymaga PyTorch)
 ```
 
 ---
@@ -106,7 +125,7 @@ Aplikacja w pełni wspiera standard pakowania `pyproject.toml`. Możesz samodzie
 
 ## Przykłady użycia
 
-Narzędzie obsługuje trzy główne podpolecenia: `train`, `export` oraz `simulate`. Każde polecenie można uruchamiać przez `python -m atari_charset_trainer <subcommand>`, `python main.py <subcommand>` lub zainstalowane polecenie CLI `atari-charset-trainer <subcommand>`.
+Narzędzie obsługuje podpolecenia: `train`, `export`, `simulate`, `train-groups` (charsety per ekran / grupa ekranów) oraz `benchmark` (pomiar jakości). Każde polecenie można uruchamiać przez `python -m atari_charset_trainer <subcommand>`, `python main.py <subcommand>` lub zainstalowane polecenie CLI `atari-charset-trainer <subcommand>`.
 
 ### Szybkie porównanie trybów
 
@@ -122,6 +141,29 @@ Podstawowy trening z algorytmem K-Means i domyślnym rozmiarem zestawu (128 znak
 ```bash
 python main.py train ścieżka/do/datasetu/ ścieżka/do/output/
 ```
+
+Zalecane dla grafiki z ditheringiem (metryka percepcyjna + dopracowanie glifów):
+```bash
+python main.py train dataset/ output/ --algorithm kmeans --metric perceptual --refine
+```
+
+Najważniejsze opcje treningu (dostępne także w `train-groups` i `benchmark`):
+
+| Opcja | Domyślnie | Znaczenie |
+|---|---|---|
+| `--algorithm kmeans\|kmedoids` | `kmeans` | Algorytm grupowania |
+| `--glyphs N` | `128` | Liczba znaków w zestawie (z glifami przypiętymi) |
+| `--metric hamming\|perceptual` | `hamming` | `hamming` liczy różne piksele (lub używa `--cost-matrix`); `perceptual` porównuje rozmyte kolory |
+| `--blur S` | `1.5` | Metryka percepcyjna: siła rozmycia w pikselach ekranu (0 = brak) |
+| `--hamming-weight W` | `0.25` | Metryka percepcyjna: waga dokładnego dopasowania pikseli |
+| `--init kmeans++\|random` | `kmeans++` | Wybór glifów startowych (`random` = zachowanie sprzed v1.2.0) |
+| `--restarts N` | `1` | N treningów z różnych punktów startowych, zachowywany najlepszy |
+| `--refine` | wył. | Dopracowanie glifów piksel po pikselu (`--refine-passes`, domyślnie 5) |
+| `--pin PLIK` | brak | Glify niezmienne (font, HUD): indeksowany `.png` w trybie docelowym lub surowy `.bin`/`.fnt`; zajmują kody od 0 |
+| `--optimize` | wył. | Zastępowanie słabych glifów (`--optimization-threshold`, `--max-optimization-iters`) |
+| `--cost-matrix` | brak | Macierz kosztów dla ważonej odległości palety (nie łączy się z `perceptual`) |
+
+Metryka percepcyjna jest zapisywana w `charset.model`, więc `simulate` używa jej automatycznie.
 
 Trening K-Medoids z włączoną optymalizacją słabych glifów, rozmiarem zestawu 64 znaków i maksymalną liczbą 150 iteracji:
 ```bash
@@ -211,6 +253,44 @@ atari-charset-trainer simulate dataset/ output/charset.model symulacja/
 * `obraz1_screen.bin` – Surowa pamięć ekranu (Screen Memory / Video RAM) w postaci sekwencji bajtów indeksów znaków (1 bajt na blok Wx8, zależnie od trybu). W trybie `antic45_strict` wartości `128..255` oznaczają bank PF3 dla odpowiadających glifów `0..127`.
 * `obraz1_screen.asm` – Mapa znakowa ekranu sformatowana wierszami jako kod źródłowy dla MADS z dyrektywami `dta b(...)`.
 
+### 4. Charsety per ekran / grupa ekranów (Subcommand: `train-groups`)
+
+Gra z wieloma ekranami rzadko potrzebuje jednego wspólnego zestawu znaków: każdy ekran (lub grupa podobnych ekranów) może mieć własny charset (1 KB dla 128 znaków).
+
+```bash
+# osobny charset dla każdego ekranu
+python main.py train-groups dataset/ output_groups/
+# 2 automatycznie dobrane grupy podobnych ekranów
+python main.py train-groups dataset/ output_groups/ --groups 2 --metric perceptual --refine
+# grupy z pliku: każda linia "nazwa: a.png b.png"
+python main.py train-groups dataset/ output_groups/ --group-file grupy.txt
+```
+
+Każda grupa dostaje własny katalog z `charset.model`, wszystkimi plikami eksportu i katalogiem `simulation/` (rekonstrukcje oraz mapy ekranu `*_screen.bin` / `*_screen.asm`). Podsumowanie jakości: `groups.json` i `groups_report.txt`. Polecenie przyjmuje te same opcje treningu co `train` oraz `--pattern` (wybór plików) i `--pad` (dopełnienie obrazów o wymiarach niepodzielnych przez rozmiar bloku).
+
+### 5. Benchmark jakości (Subcommand: `benchmark`)
+
+Trenuje charset kilka razy ze stałymi ziarnami losowymi i raportuje jakość rekonstrukcji, aby można było porównywać ustawienia i zmiany w algorytmach:
+
+```bash
+python main.py benchmark samples --pattern 'fk-?.png' --metric perceptual --refine --seeds 0,1,2,3,4 --json wynik.json
+python main.py benchmark samples --mode antic2 --pattern '*1bit.png'
+```
+
+Raportowane miary (mniej = lepiej): `pixel_error_pct` (odsetek błędnych pikseli), `perceptual_error` (średnia różnica jasności 0..255 po rozmyciu 3x3, mniej wrażliwa na dithering), `worst_block_pct` (najgorszy blok) i `unused_glyphs`. Obrazy o wymiarach niepodzielnych przez rozmiar bloku są domyślnie dopełniane indeksem 0 (`--no-pad` wyłącza).
+
+Wyniki na obrazach z `samples/` (szczegóły i obrazy porównawcze w `benchmarks/`):
+
+| Ustawienia (ANTIC 4/5, 128 znaków) | Błędne piksele | Błąd percepcyjny |
+|---|---:|---:|
+| v1.1.1, K-Means | 23.2% | 26.7 |
+| v1.1.1, K-Medoids | 16.2% | 20.5 |
+| K-Means | 15.4% | 19.2 |
+| K-Means + `--metric perceptual --refine` | 16.0% | 15.8 |
+| jw. + `train-groups` (charset per ekran) | 12.5% | 12.4 |
+
+Eksperyment z charsetem uczonym gradientowo (`experiments/learned_charset.py`) dał wyniki o ok. 1.5% gorsze i wielokrotnie wolniejsze, dlatego nie jest częścią narzędzia (`benchmarks/STEP5-ml-experiment.md`).
+
 ---
 
 ## Kompletny przykład przepływu pracy (End-to-End Pipeline)
@@ -218,10 +298,11 @@ atari-charset-trainer simulate dataset/ output/charset.model symulacja/
 Załóżmy, że dysponujesz bazą przygotowanych grafik w katalogu `grafiki_wejsciowe/`, w tym plikiem `tlo_gry.png`. Oto jak wygląda pełen proces od uczenia znaków do uzyskania zasobów gry i weryfikacji graficznej:
 
 ### Krok 1: Trening modelu
-Uruchamiamy uczenie algorytmem K-Medoids dla 128 znaków, z włączoną optymalizacją słabo używanych klastrów:
+Uruchamiamy uczenie algorytmem K-Means dla 128 znaków z metryką percepcyjną i dopracowaniem glifów (zalecane dla grafiki z ditheringiem):
 ```bash
-atari-charset-trainer train grafiki_wejsciowe/ dane_modelu/ --algorithm kmedoids --glyphs 128 --optimize
+atari-charset-trainer train grafiki_wejsciowe/ dane_modelu/ --algorithm kmeans --glyphs 128 --metric perceptual --refine
 ```
+Jeśli gra ma wiele ekranów, zamiast `train` można użyć `train-groups`, które od razu tworzy osobny charset, eksport i mapy ekranu dla każdego ekranu lub grupy ekranów (patrz sekcja 4 powyżej).
 **Efekt:** Narzędzie weryfikuje poprawność plików PNG (wymiary, paleta) i generuje plik `dane_modelu/charset.model` w formacie JSON, w którym zapisane są wyuczone wzorce bloków pikseli oraz statystyki.
 
 ### Krok 2: Generowanie zasobów sprzętowych
@@ -315,34 +396,3 @@ Poniżej lista problemów, które najczęściej pojawiają się przy uruchamiani
 * Typowy objaw: `No PNG files found in directory: ...`
 * Przyczyna: zła ścieżka datasetu albo brak plików `.png`.
 * Naprawa: sprawdź ścieżkę i rozszerzenia plików wejściowych.
-
----
-
-## Benchmark jakości (`benchmark`)
-
-Polecenie `benchmark` trenuje charset kilka razy ze stałymi ziarnami losowymi i raportuje jakość rekonstrukcji, aby można było porównywać zmiany w algorytmach:
-
-```bash
-python main.py benchmark samples --pattern 'fk-?.png' --algorithm kmedoids --seeds 0,1,2,3,4 --json wynik.json
-python main.py benchmark samples --mode antic2 --pattern '*1bit.png'
-```
-
-Raportowane miary (mniej = lepiej): `pixel_error_pct` (odsetek błędnych pikseli), `perceptual_error` (średnia różnica jasności 0..255 po rozmyciu 3x3, mniej wrażliwa na dithering), `worst_block_pct` (najgorszy blok) i `unused_glyphs`. Obrazy o wymiarach niepodzielnych przez rozmiar bloku są domyślnie dopełniane indeksem 0 (`--no-pad` wyłącza). Wyniki bazowe: `benchmarks/BASELINE.md`.
-
-### Metryka percepcyjna (`--metric perceptual`)
-
-Dostępna w `train` i `benchmark`. Zamiast liczyć różniące się piksele, porównuje rozmyte kolory bloków (z uwzględnieniem podwójnej szerokości pikseli w ANTIC 4/5), dzięki czemu lepiej zachowuje ton i fakturę obrazów z ditheringiem. Parametry: `--blur 1.5` (siła rozmycia w pikselach ekranu, 0 = brak) i `--hamming-weight 0.25` (waga dokładnego dopasowania pikseli). Metryka zapisywana jest w `charset.model`, więc `simulate` używa jej automatycznie. Wyniki: `benchmarks/STEP2-perceptual.md`.
-
-### Optymalizacja (krok 3)
-
-* K-Means wybiera teraz dla każdego piksela glifu kolor o najniższym łącznym koszcie w klastrze (głosowanie większościowe), zamiast zaokrąglać średnią indeksów palety.
-* `--init kmeans++|random` – sposób wyboru glifów startowych (domyślnie `kmeans++`).
-* `--restarts N` – N treningów z różnych punktów startowych, zachowywany jest najlepszy.
-* `--refine` (`--refine-passes 5`) – dopracowanie glifów piksel po pikselu po klasteryzacji; działa z każdą metryką.
-* `--pin PLIK` – glify, które muszą pozostać bez zmian (font, cyfry, HUD): indeksowany `.png` w trybie docelowym albo surowy `.bin`/`.fnt`. Zajmują kody znaków od 0.
-
-Zalecane dla grafiki z ditheringiem: `--algorithm kmeans --metric perceptual --refine`. Wyniki: `benchmarks/STEP3-optimizer.md`.
-
-### Zestawy znaków per ekran / grupa ekranów (`train-groups`)
-
-`train-groups <dataset> <output>` trenuje osobny charset dla każdego ekranu (domyślnie), dla `--groups N` automatycznie dobranych grup podobnych ekranów albo dla grup z pliku `--group-file` (linie `nazwa: a.png b.png`). Każda grupa dostaje własny katalog z modelem, eksportem i mapami ekranu (`simulation/*_screen.bin`, `*_screen.asm`); podsumowanie w `groups.json` i `groups_report.txt`. Przyjmuje te same opcje treningu co `train` oraz `--pattern` i `--pad`. Wyniki: `benchmarks/STEP4-groups.md`.
