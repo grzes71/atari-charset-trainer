@@ -78,6 +78,20 @@ def get_parser() -> argparse.ArgumentParser:
         help="Square cost matrix for Weighted Palette Distance (e.g. '0,1;1,0' or '0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0'). If omitted, Hamming Distance is used."
     )
     train_parser.add_argument(
+        "--metric",
+        choices=["hamming", "perceptual"],
+        default="hamming",
+        help=(
+            "Distance used to match blocks to glyphs. 'hamming' counts differing pixels "
+            "(or uses --cost-matrix); 'perceptual' compares blurred colours, which suits dithered images "
+            "(default: hamming)"
+        )
+    )
+    train_parser.add_argument("--blur", type=float, default=1.5,
+                     help="Perceptual metric: blur strength in screen pixels, 0 = none (default: 1.5)")
+    train_parser.add_argument("--hamming-weight", type=float, default=0.25,
+                     help="Perceptual metric: weight of the exact pixel-mismatch term (default: 0.25)")
+    train_parser.add_argument(
         "--optimize",
         action="store_true",
         help="Run iterative optimization to replace weak/unused glyphs"
@@ -121,6 +135,20 @@ def get_parser() -> argparse.ArgumentParser:
                               help="Comma-separated random seeds, one training run each (default: 0,1,2)")
     bench_parser.add_argument("--cost-matrix", type=parse_cost_matrix, default=None,
                               help="Square cost matrix for Weighted Palette Distance (default: Hamming)")
+    bench_parser.add_argument(
+        "--metric",
+        choices=["hamming", "perceptual"],
+        default="hamming",
+        help=(
+            "Distance used to match blocks to glyphs. 'hamming' counts differing pixels "
+            "(or uses --cost-matrix); 'perceptual' compares blurred colours, which suits dithered images "
+            "(default: hamming)"
+        )
+    )
+    bench_parser.add_argument("--blur", type=float, default=1.5,
+                     help="Perceptual metric: blur strength in screen pixels, 0 = none (default: 1.5)")
+    bench_parser.add_argument("--hamming-weight", type=float, default=0.25,
+                     help="Perceptual metric: weight of the exact pixel-mismatch term (default: 0.25)")
     bench_parser.add_argument("--optimize", action="store_true", help="Run the weak-glyph optimizer after training")
     bench_parser.add_argument("--optimization-threshold", type=int, default=0,
                               help="Usage threshold for weak glyphs (default: 0)")

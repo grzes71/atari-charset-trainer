@@ -3,7 +3,7 @@ import sys
 import numpy as np
 from cli import get_parser
 from dataset import Dataset
-from metrics import HammingMetric, WeightedPaletteMetric
+from metrics import HammingMetric, WeightedPaletteMetric, PerceptualMetric
 from trainer import KMeansTrainer, KMedoidsTrainer
 from optimizer import optimize_charset
 from exporter import save_model, export_all
@@ -43,7 +43,21 @@ def handle_train(args) -> None:
         sys.exit(1)
     
     # Setup distance metric
-    if args.cost_matrix is not None:
+    metric_config = None
+    if args.metric == "perceptual":
+        if args.cost_matrix is not None:
+            print("Error: --cost-matrix cannot be combined with --metric perceptual.", file=sys.stderr)
+            sys.exit(1)
+        metric = PerceptualMetric(
+            dataset.colormap,
+            dataset.palette_size,
+            pixel_aspect=mode_spec.pixel_aspect,
+            hamming_weight=args.hamming_weight,
+            blur=args.blur,
+        )
+        metric_config = metric.config()
+        print(f"Using metric: Perceptual (blur {args.blur}, hamming weight {args.hamming_weight})")
+    elif args.cost_matrix is not None:
         print("Using metric: Weighted Palette Distance")
         metric = WeightedPaletteMetric(args.cost_matrix)
     else:
@@ -111,7 +125,8 @@ def handle_train(args) -> None:
             args.algorithm,
             iterations,
             metrics_dict,
-            cost_matrix=args.cost_matrix
+            cost_matrix=args.cost_matrix,
+            metric_config=metric_config
         )
         print("Model saved successfully.")
     except Exception as e:
@@ -167,6 +182,9 @@ def handle_benchmark(args) -> None:
             max_optimization_iters=args.max_optimization_iters,
             pad=not args.no_pad,
             pattern=args.pattern,
+            metric=args.metric,
+            blur=args.blur,
+            hamming_weight=args.hamming_weight,
         )
     except Exception as e:
         print(f"Error during benchmark: {e}", file=sys.stderr)

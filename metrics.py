@@ -61,3 +61,123 @@ class WeightedPaletteMetric(DistanceMetric):
         # Vectorized lookup in cost matrix
         lookup = self.cost_matrix[u, v]
         return np.sum(lookup, axis=(2, 3))
+
+
+class PerceptualMetric(DistanceMetric):
+    """
+    Compares how blocks *look* rather than which exact pixels match.
+
+    Each block is converted to RGB using the dataset palette, softly blurred with a
+    3-tap binomial filter inside the block, and blocks are compared with the mean
+    absolute colour difference (scaled to 0..1 per pixel). This makes a slightly
+    shifted dither pattern much cheaper than losing the pattern entirely, and makes
+    a swap between two similar colours cheaper than one between black and white.
+
+    An optional Hamming term (hamming_weight * number of differing pixels) keeps
+    exact detail from being ignored completely.
+
+    Args:
+        colormap: flat RGB palette (r0, g0, b0, r1, ...) with at least palette_size entries.
+        palette_size: number of colours in the mode.
+        pixel_aspect: on-screen width/height ratio of one pixel (2.0 for ANTIC 4/5,
+                      whose pixels are twice as wide as tall). Wider pixels mean the
+                      horizontal neighbour is further away and is blurred in less.
+        hamming_weight: weight of the exact pixel-mismatch term.
+        blur: Gaussian blur sigma in on-screen pixels (pixel height units); 0 disables blur.
+    """
+
+    def __init__(
+        self,
+        colormap,
+        palette_size: int,
+        pixel_aspect: float = 1.0,
+        hamming_weight: float = 0.25,
+        blur: float = 1.5,
+    ):
+        if colormap is None or len(colormap) < palette_size * 3:
+            # Fallback: evenly spaced greys
+            grey = np.linspace(0.0, 255.0, palette_size)
+            rgb = np.stack([grey, grey, grey], axis=1)
+        else:
+            rgb = np.asarray(colormap[: palette_size * 3], dtype=float).reshape(palette_size, 3)
+        self.colormap = [int(v) for v in rgb.flatten()]
+        self.palette_size = int(palette_size)
+        self.pixel_aspect = float(pixel_aspect)
+        self.hamming_weight = float(hamming_weight)
+        self.blur = float(blur)
+        self._rgb = (rgb / 255.0).astype(np.float32)
+        self._kernel_v = self._gaussian_kernel(self.blur, 1.0)
+        self._kernel_h = self._gaussian_kernel(self.blur, self.pixel_aspect)
+
+    def config(self) -> dict:
+        return {
+            "type": "perceptual",
+            "pixel_aspect": self.pixel_aspect,
+            "hamming_weight": self.hamming_weight,
+            "blur": self.blur,
+        }
+
+    @staticmethod
+    def _gaussian_kernel(sigma: float, step: float, radius: int = 2) -> np.ndarray:
+        """Gaussian weights for neighbours that sit `step` screen pixels apart."""
+        if sigma <= 0:
+            k = np.zeros(2 * radius + 1, dtype=np.float32)
+            k[radius] = 1.0
+            return k
+        d = np.arange(-radius, radius + 1, dtype=np.float32) * step
+        k = np.exp(-(d ** 2) / (2.0 * sigma ** 2))
+        return (k / k.sum()).astype(np.float32)
+
+    @staticmethod
+    def _blur_axis(x: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
+        n = x.shape[axis]
+        idx = np.arange(n)
+        radius = len(kernel) // 2
+        out = np.zeros_like(x)
+        for i, w in enumerate(kernel):
+            if w == 0:
+                continue
+            shifted = np.take(x, np.clip(idx + i - radius, 0, n - 1), axis=axis)
+            out += w * shifted
+        return out
+
+    def transform(self, blocks: np.ndarray) -> np.ndarray:
+        """(N, 8, W) palette indices -> (N, 8*W*3) blurred RGB features."""
+        blocks = np.asarray(blocks, dtype=np.intp)
+        rgb = self._rgb[blocks]  # (N, 8, W, 3)
+        rgb = self._blur_axis(rgb, self._kernel_v, axis=1)
+        rgb = self._blur_axis(rgb, self._kernel_h, axis=2)
+        return rgb.reshape(len(blocks), -1)
+
+    def compute_distance(self, a: np.ndarray, b: np.ndarray) -> float:
+        return float(self.compute_distances_batch(a[np.newaxis], b[np.newaxis])[0, 0])
+
+    def compute_distances_batch(self, blocks: np.ndarray, centroids: np.ndarray) -> np.ndarray:
+        fa = self.transform(blocks)
+        fb = self.transform(centroids)
+        n, k = len(fa), len(fb)
+        out = np.empty((n, k), dtype=float)
+        # Chunk to keep the (chunk, K, D) temporary around 32 MB.
+        chunk = max(1, int(8_000_000 // max(1, k * fa.shape[1])))
+        for s in range(0, n, chunk):
+            diff = np.abs(fa[s:s + chunk, np.newaxis, :] - fb[np.newaxis, :, :])
+            # mean over the 3 channels -> per-pixel colour difference in 0..1
+            out[s:s + chunk] = diff.sum(axis=2) / 3.0
+        if self.hamming_weight:
+            out += self.hamming_weight * HammingMetric().compute_distances_batch(blocks, centroids)
+        return out
+
+
+def metric_from_config(config, colormap, palette_size: int, cost_matrix=None) -> DistanceMetric:
+    """Rebuilds a metric from its saved configuration (see PerceptualMetric.config)."""
+    if config and config.get("type") == "perceptual":
+        return PerceptualMetric(
+            colormap,
+            palette_size,
+            pixel_aspect=config.get("pixel_aspect", 1.0),
+            hamming_weight=config.get("hamming_weight", 0.25),
+            blur=config.get("blur", 1.5),
+        )
+    if cost_matrix is not None:
+        return WeightedPaletteMetric(np.asarray(cost_matrix, dtype=float))
+    return HammingMetric()

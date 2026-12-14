@@ -10,6 +10,7 @@ class VideoModeSpec:
     bits_per_pixel: int
     supports_pf3_banking: bool = False
     max_unique_glyphs: int = 256
+    pixel_aspect: float = 1.0  # on-screen pixel width / height
 
 
 _MODE_SPECS = {
@@ -21,6 +22,7 @@ _MODE_SPECS = {
         bits_per_pixel=2,
         supports_pf3_banking=False,
         max_unique_glyphs=256,
+        pixel_aspect=2.0,
     ),
     "antic45_strict": VideoModeSpec(
         name="antic45_strict",
@@ -30,6 +32,7 @@ _MODE_SPECS = {
         bits_per_pixel=2,
         supports_pf3_banking=True,
         max_unique_glyphs=128,
+        pixel_aspect=2.0,
     ),
     "antic2": VideoModeSpec(
         name="antic2",

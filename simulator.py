@@ -4,7 +4,7 @@ from typing import Optional, Tuple
 import numpy as np
 from PIL import Image
 from blocks import split_to_blocks, reconstruct_from_blocks
-from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric
+from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric, metric_from_config
 from video_mode import get_mode_spec
 
 
@@ -61,12 +61,13 @@ def run_simulation(
     
     # 2. Setup the distance metric
     if metric is None:
-        # Check if cost matrix is stored in model
-        if "cost_matrix" in model_data and model_data["cost_matrix"] is not None:
-            cost_matrix = np.array(model_data["cost_matrix"], dtype=float)
-            metric = WeightedPaletteMetric(cost_matrix)
-        else:
-            metric = HammingMetric()
+        # Rebuild the metric the model was trained with (perceptual, weighted palette or Hamming)
+        metric = metric_from_config(
+            model_data.get("metric"),
+            colormap_flat,
+            mode_spec.palette_size,
+            cost_matrix=model_data.get("cost_matrix"),
+        )
             
     # Determine max cost for normalization in heatmap
     if isinstance(metric, WeightedPaletteMetric):

@@ -24,7 +24,7 @@ import numpy as np
 
 from blocks import reconstruct_from_blocks
 from dataset import Dataset
-from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric
+from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric, PerceptualMetric
 from optimizer import optimize_charset
 from trainer import KMeansTrainer, KMedoidsTrainer, Trainer
 
@@ -53,6 +53,7 @@ class BenchmarkResult:
     dataset: str
     mode: str
     algorithm: str
+    metric: str
     glyphs: int
     optimize: bool
     total_images: int
@@ -178,9 +179,25 @@ def run_benchmark(
     max_optimization_iters: int = 10,
     pad: bool = True,
     pattern: str = "*.png",
+    metric: str = "hamming",
+    blur: float = 1.5,
+    hamming_weight: float = 0.25,
 ) -> BenchmarkResult:
     dataset = Dataset(dataset_dir, mode=mode, pad=pad, pattern=pattern)
-    metric: DistanceMetric = WeightedPaletteMetric(cost_matrix) if cost_matrix is not None else HammingMetric()
+    metric_name = metric
+    metric: DistanceMetric
+    if metric_name == "perceptual":
+        metric = PerceptualMetric(
+            dataset.colormap,
+            dataset.palette_size,
+            pixel_aspect=dataset.mode_spec.pixel_aspect,
+            hamming_weight=hamming_weight,
+            blur=blur,
+        )
+    elif cost_matrix is not None:
+        metric = WeightedPaletteMetric(cost_matrix)
+    else:
+        metric = HammingMetric()
 
     runs: List[RunResult] = []
     for seed in seeds:
@@ -214,6 +231,7 @@ def run_benchmark(
         dataset=dataset_dir,
         mode=mode,
         algorithm=algorithm,
+        metric=metric_name,
         glyphs=glyphs,
         optimize=optimize,
         total_images=len(dataset.images),
@@ -226,7 +244,7 @@ def format_report(result: BenchmarkResult) -> str:
     s = result.summary()
     lines = [
         f"Benchmark: {result.dataset}",
-        f"  mode={result.mode} algorithm={result.algorithm} glyphs={result.glyphs} "
+        f"  mode={result.mode} algorithm={result.algorithm} metric={result.metric} glyphs={result.glyphs} "
         f"optimize={result.optimize} seeds={[r.seed for r in result.runs]}",
         f"  images={result.total_images} blocks={result.total_blocks}",
         "",
