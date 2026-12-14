@@ -25,8 +25,7 @@ import numpy as np
 from blocks import reconstruct_from_blocks
 from dataset import Dataset
 from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric, PerceptualMetric
-from optimizer import optimize_charset
-from trainer import KMeansTrainer, KMedoidsTrainer, Trainer
+from fit import fit_charset, load_pinned_glyphs
 
 
 @dataclass
@@ -54,6 +53,9 @@ class BenchmarkResult:
     mode: str
     algorithm: str
     metric: str
+    init: str
+    restarts: int
+    refine: bool
     glyphs: int
     optimize: bool
     total_images: int
@@ -115,14 +117,6 @@ def perceptual_error(original: np.ndarray, reconstructed: np.ndarray, lut: np.nd
     return float(np.mean(np.abs(a - b)))
 
 
-def _make_trainer(algorithm: str, metric: DistanceMetric, max_iters: int) -> Trainer:
-    if algorithm == "kmeans":
-        return KMeansTrainer(metric, max_iters=max_iters)
-    if algorithm == "kmedoids":
-        return KMedoidsTrainer(metric, max_iters=max_iters)
-    raise ValueError(f"Unknown algorithm '{algorithm}'.")
-
-
 def evaluate_charset(dataset: Dataset, centroids: np.ndarray, metric: DistanceMetric) -> dict:
     """
     Maps every block to its best glyph (as the trainer's metric sees it) and measures
@@ -182,6 +176,11 @@ def run_benchmark(
     metric: str = "hamming",
     blur: float = 1.5,
     hamming_weight: float = 0.25,
+    init: str = "kmeans++",
+    restarts: int = 1,
+    refine: bool = False,
+    refine_passes: int = 5,
+    pin: Optional[str] = None,
 ) -> BenchmarkResult:
     dataset = Dataset(dataset_dir, mode=mode, pad=pad, pattern=pattern)
     metric_name = metric
@@ -199,20 +198,27 @@ def run_benchmark(
     else:
         metric = HammingMetric()
 
+    fixed = load_pinned_glyphs(pin, mode) if pin else None
     runs: List[RunResult] = []
     for seed in seeds:
         np.random.seed(seed)
-        trainer = _make_trainer(algorithm, metric, max_iters)
         start = time.perf_counter()
-        glyph_list, _, iterations = trainer.train(dataset.blocks, glyphs)
-        if optimize:
-            glyph_list, _ = optimize_charset(
-                dataset.blocks,
-                glyph_list,
-                trainer,
-                threshold=optimization_threshold,
-                max_optimization_iters=max_optimization_iters,
-            )
+        glyph_list, iterations = fit_charset(
+            dataset.blocks,
+            metric,
+            glyphs,
+            algorithm=algorithm,
+            max_iters=max_iters,
+            init=init,
+            restarts=restarts,
+            optimize=optimize,
+            optimization_threshold=optimization_threshold,
+            max_optimization_iters=max_optimization_iters,
+            refine=refine,
+            refine_passes=refine_passes,
+            fixed_glyphs=fixed,
+            palette_size=dataset.palette_size,
+        )
         seconds = time.perf_counter() - start
         centroids = np.array([g.bitmap for g in glyph_list], dtype=np.uint8)
         ev = evaluate_charset(dataset, centroids, metric)
@@ -232,6 +238,9 @@ def run_benchmark(
         mode=mode,
         algorithm=algorithm,
         metric=metric_name,
+        init=init,
+        restarts=restarts,
+        refine=refine,
         glyphs=glyphs,
         optimize=optimize,
         total_images=len(dataset.images),
@@ -245,6 +254,7 @@ def format_report(result: BenchmarkResult) -> str:
     lines = [
         f"Benchmark: {result.dataset}",
         f"  mode={result.mode} algorithm={result.algorithm} metric={result.metric} glyphs={result.glyphs} "
+        f"init={result.init} restarts={result.restarts} refine={result.refine} "
         f"optimize={result.optimize} seeds={[r.seed for r in result.runs]}",
         f"  images={result.total_images} blocks={result.total_blocks}",
         "",

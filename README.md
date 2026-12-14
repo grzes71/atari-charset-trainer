@@ -332,3 +332,13 @@ Raportowane miary (mniej = lepiej): `pixel_error_pct` (odsetek błędnych piksel
 ### Metryka percepcyjna (`--metric perceptual`)
 
 Dostępna w `train` i `benchmark`. Zamiast liczyć różniące się piksele, porównuje rozmyte kolory bloków (z uwzględnieniem podwójnej szerokości pikseli w ANTIC 4/5), dzięki czemu lepiej zachowuje ton i fakturę obrazów z ditheringiem. Parametry: `--blur 1.5` (siła rozmycia w pikselach ekranu, 0 = brak) i `--hamming-weight 0.25` (waga dokładnego dopasowania pikseli). Metryka zapisywana jest w `charset.model`, więc `simulate` używa jej automatycznie. Wyniki: `benchmarks/STEP2-perceptual.md`.
+
+### Optymalizacja (krok 3)
+
+* K-Means wybiera teraz dla każdego piksela glifu kolor o najniższym łącznym koszcie w klastrze (głosowanie większościowe), zamiast zaokrąglać średnią indeksów palety.
+* `--init kmeans++|random` – sposób wyboru glifów startowych (domyślnie `kmeans++`).
+* `--restarts N` – N treningów z różnych punktów startowych, zachowywany jest najlepszy.
+* `--refine` (`--refine-passes 5`) – dopracowanie glifów piksel po pikselu po klasteryzacji; działa z każdą metryką.
+* `--pin PLIK` – glify, które muszą pozostać bez zmian (font, cyfry, HUD): indeksowany `.png` w trybie docelowym albo surowy `.bin`/`.fnt`. Zajmują kody znaków od 0.
+
+Zalecane dla grafiki z ditheringiem: `--algorithm kmeans --metric perceptual --refine`. Wyniki: `benchmarks/STEP3-optimizer.md`.

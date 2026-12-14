@@ -1,0 +1,162 @@
+{
+  "dataset": "samples",
+  "mode": "antic2",
+  "algorithm": "kmeans",
+  "metric": "perceptual",
+  "init": "kmeans++",
+  "restarts": 1,
+  "refine": true,
+  "glyphs": 128,
+  "optimize": false,
+  "total_images": 2,
+  "total_blocks": 1880,
+  "runs": [
+    {
+      "seed": 0,
+      "pixel_error_pct": 8.29371675531915,
+      "perceptual_error": 15.3099373891844,
+      "worst_block_pct": 42.1875,
+      "unused_glyphs": 0,
+      "iterations": 100,
+      "seconds": 15.299008113000014,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.64375,
+          "perceptual_error": 13.923177083333334
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 10.168678977272727,
+          "perceptual_error": 16.885801373106062
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "pixel_error_pct": 8.40093085106383,
+      "perceptual_error": 15.26778590425532,
+      "worst_block_pct": 48.4375,
+      "unused_glyphs": 0,
+      "iterations": 100,
+      "seconds": 13.216592166999988,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.6984375,
+          "perceptual_error": 13.810286458333332
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 10.335582386363637,
+          "perceptual_error": 16.92403527462121
+        }
+      ]
+    },
+    {
+      "seed": 2,
+      "pixel_error_pct": 8.280418882978724,
+      "perceptual_error": 15.327363142730498,
+      "worst_block_pct": 48.4375,
+      "unused_glyphs": 0,
+      "iterations": 100,
+      "seconds": 13.406562640000004,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.8734375,
+          "perceptual_error": 14.306119791666667
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 9.879261363636363,
+          "perceptual_error": 16.487866950757578
+        }
+      ]
+    },
+    {
+      "seed": 3,
+      "pixel_error_pct": 8.331948138297872,
+      "perceptual_error": 15.264253656914894,
+      "worst_block_pct": 50.0,
+      "unused_glyphs": 0,
+      "iterations": 100,
+      "seconds": 15.904406155000004,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.93125,
+          "perceptual_error": 14.2534375
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 9.923650568181818,
+          "perceptual_error": 16.412908380681817
+        }
+      ]
+    },
+    {
+      "seed": 4,
+      "pixel_error_pct": 8.31033909574468,
+      "perceptual_error": 15.252950465425531,
+      "worst_block_pct": 48.4375,
+      "unused_glyphs": 0,
+      "iterations": 52,
+      "seconds": 9.04915171700003,
+      "images": [
+        {
+          "filename": "fk-1bit.png",
+          "pixel_error_pct": 6.6328125,
+          "perceptual_error": 13.690755208333332
+        },
+        {
+          "filename": "jw-1bit.png",
+          "pixel_error_pct": 10.216619318181818,
+          "perceptual_error": 17.02817234848485
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "pixel_error_pct": {
+      "mean": 8.32347074468085,
+      "std": 0.042386642155609486,
+      "min": 8.280418882978724,
+      "max": 8.40093085106383
+    },
+    "perceptual_error": {
+      "mean": 15.284458111702127,
+      "std": 0.02887542047089156,
+      "min": 15.252950465425531,
+      "max": 15.327363142730498
+    },
+    "worst_block_pct": {
+      "mean": 47.5,
+      "std": 2.724311839712921,
+      "min": 42.1875,
+      "max": 50.0
+    },
+    "unused_glyphs": {
+      "mean": 0.0,
+      "std": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "seconds": {
+      "mean": 13.375144158400008,
+      "std": 2.4016142580050976,
+      "min": 9.04915171700003,
+      "max": 15.904406155000004
+    }
+  },
+  "per_image_mean": {
+    "fk-1bit.png": {
+      "pixel_error_pct": 6.7559375,
+      "perceptual_error": 13.996755208333331
+    },
+    "jw-1bit.png": {
+      "pixel_error_pct": 10.104758522727273,
+      "perceptual_error": 16.747756865530306
+    }
+  }
+}

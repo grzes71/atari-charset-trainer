@@ -4,8 +4,7 @@ import numpy as np
 from cli import get_parser
 from dataset import Dataset
 from metrics import HammingMetric, WeightedPaletteMetric, PerceptualMetric
-from trainer import KMeansTrainer, KMedoidsTrainer
-from optimizer import optimize_charset
+from fit import fit_charset, load_pinned_glyphs
 from exporter import save_model, export_all
 from simulator import run_simulation
 from video_mode import get_mode_spec
@@ -64,30 +63,42 @@ def handle_train(args) -> None:
         print("Using metric: Hamming Distance")
         metric = HammingMetric()
         
-    # Setup trainer
-    if args.algorithm == "kmeans":
-        print(f"Using algorithm: K-Means (Lloyd's algorithm, max iterations: {args.max_iters})")
-        trainer = KMeansTrainer(metric, max_iters=args.max_iters)
-    else:
-        print(f"Using algorithm: K-Medoids (partitioning around medoids, max iterations: {args.max_iters})")
-        trainer = KMedoidsTrainer(metric, max_iters=args.max_iters)
-        
+    algo_name = "K-Means" if args.algorithm == "kmeans" else "K-Medoids"
+    print(f"Using algorithm: {algo_name} (max iterations: {args.max_iters}, init: {args.init}, restarts: {args.restarts})")
+
+    fixed = None
+    if args.pin:
+        try:
+            fixed = load_pinned_glyphs(args.pin, args.mode)
+        except Exception as e:
+            print(f"Error loading pinned glyphs: {e}", file=sys.stderr)
+            sys.exit(1)
+        print(f"Pinned glyphs: {len(fixed)} from '{args.pin}' (character codes 0..{len(fixed) - 1})")
+
     print(f"Training started (target glyph count: {args.glyphs})...")
-    glyphs, labels, iterations = trainer.train(dataset.blocks, args.glyphs)
-    print(f"Training completed in {iterations} iterations.")
-    
-    # Run optional optimization
-    if args.optimize:
-        print(f"Running iterative optimization (weak threshold: {args.optimization_threshold}, max iterations: {args.max_optimization_iters})...")
-        glyphs, labels = optimize_charset(
+    try:
+        glyphs, iterations = fit_charset(
             dataset.blocks,
-            glyphs,
-            trainer,
-            threshold=args.optimization_threshold,
-            max_optimization_iters=args.max_optimization_iters
+            metric,
+            args.glyphs,
+            algorithm=args.algorithm,
+            max_iters=args.max_iters,
+            init=args.init,
+            restarts=args.restarts,
+            optimize=args.optimize,
+            optimization_threshold=args.optimization_threshold,
+            max_optimization_iters=args.max_optimization_iters,
+            refine=args.refine,
+            refine_passes=args.refine_passes,
+            fixed_glyphs=fixed,
+            palette_size=dataset.palette_size,
+            log=print,
         )
-        print("Optimization completed.")
-        
+    except ValueError as e:
+        print(f"Error during training: {e}", file=sys.stderr)
+        sys.exit(1)
+    print(f"Training completed ({iterations} clustering iterations in the best run).")
+
     # Recalculate metrics for final report
     centroids = np.array([g.bitmap for g in glyphs], dtype=np.uint8)
     dists = metric.compute_distances_batch(dataset.blocks, centroids)
@@ -185,6 +196,11 @@ def handle_benchmark(args) -> None:
             metric=args.metric,
             blur=args.blur,
             hamming_weight=args.hamming_weight,
+            init=args.init,
+            restarts=args.restarts,
+            refine=args.refine,
+            refine_passes=args.refine_passes,
+            pin=args.pin,
         )
     except Exception as e:
         print(f"Error during benchmark: {e}", file=sys.stderr)

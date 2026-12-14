@@ -31,6 +31,14 @@ class DistanceMetric(ABC):
         """
         pass
 
+    def pixel_cost_matrix(self, palette_size: int) -> np.ndarray:
+        """
+        Cost of drawing colour v where colour u is wanted, per single pixel (P x P).
+        Used to pick the best colour for each glyph pixel. For metrics that are a plain
+        sum over pixels this is exact; for others it is an approximation.
+        """
+        return 1.0 - np.eye(palette_size)
+
 class HammingMetric(DistanceMetric):
     def compute_distance(self, a: np.ndarray, b: np.ndarray) -> float:
         return float(np.sum(a != b))
@@ -48,6 +56,9 @@ class WeightedPaletteMetric(DistanceMetric):
                 f"Cost matrix must be a square 2D matrix, got shape {self.cost_matrix.shape}"
             )
         
+    def pixel_cost_matrix(self, palette_size: int) -> np.ndarray:
+        return self.cost_matrix[:palette_size, :palette_size]
+
     def compute_distance(self, a: np.ndarray, b: np.ndarray) -> float:
         # Cast to integer for safe indexing
         a_idx = np.asarray(a, dtype=np.intp)
@@ -108,6 +119,11 @@ class PerceptualMetric(DistanceMetric):
         self._rgb = (rgb / 255.0).astype(np.float32)
         self._kernel_v = self._gaussian_kernel(self.blur, 1.0)
         self._kernel_h = self._gaussian_kernel(self.blur, self.pixel_aspect)
+
+    def pixel_cost_matrix(self, palette_size: int) -> np.ndarray:
+        rgb = self._rgb[:palette_size]
+        colour = np.abs(rgb[:, None, :] - rgb[None, :, :]).mean(axis=2)
+        return colour + self.hamming_weight * (1.0 - np.eye(palette_size))
 
     def config(self) -> dict:
         return {

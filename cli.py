@@ -91,6 +91,16 @@ def get_parser() -> argparse.ArgumentParser:
                      help="Perceptual metric: blur strength in screen pixels, 0 = none (default: 1.5)")
     train_parser.add_argument("--hamming-weight", type=float, default=0.25,
                      help="Perceptual metric: weight of the exact pixel-mismatch term (default: 0.25)")
+    train_parser.add_argument("--init", choices=["kmeans++", "random"], default="kmeans++",
+                     help="How starting glyphs are chosen (default: kmeans++, spreads seeds over different-looking blocks)")
+    train_parser.add_argument("--restarts", type=int, default=1,
+                     help="Train this many times from different starting points and keep the best (default: 1)")
+    train_parser.add_argument("--refine", action="store_true",
+                     help="After clustering, improve glyphs pixel by pixel to lower the total error")
+    train_parser.add_argument("--refine-passes", type=int, default=5, help="Maximum refinement passes (default: 5)")
+    train_parser.add_argument("--pin", default=None,
+                     help="Glyphs to keep unchanged (font, digits, HUD): indexed .png in the target mode, or a "
+                          "raw .bin/.fnt charset. They take the first character codes.")
     train_parser.add_argument(
         "--optimize",
         action="store_true",
@@ -149,6 +159,16 @@ def get_parser() -> argparse.ArgumentParser:
                      help="Perceptual metric: blur strength in screen pixels, 0 = none (default: 1.5)")
     bench_parser.add_argument("--hamming-weight", type=float, default=0.25,
                      help="Perceptual metric: weight of the exact pixel-mismatch term (default: 0.25)")
+    bench_parser.add_argument("--init", choices=["kmeans++", "random"], default="kmeans++",
+                     help="How starting glyphs are chosen (default: kmeans++, spreads seeds over different-looking blocks)")
+    bench_parser.add_argument("--restarts", type=int, default=1,
+                     help="Train this many times from different starting points and keep the best (default: 1)")
+    bench_parser.add_argument("--refine", action="store_true",
+                     help="After clustering, improve glyphs pixel by pixel to lower the total error")
+    bench_parser.add_argument("--refine-passes", type=int, default=5, help="Maximum refinement passes (default: 5)")
+    bench_parser.add_argument("--pin", default=None,
+                     help="Glyphs to keep unchanged (font, digits, HUD): indexed .png in the target mode, or a "
+                          "raw .bin/.fnt charset. They take the first character codes.")
     bench_parser.add_argument("--optimize", action="store_true", help="Run the weak-glyph optimizer after training")
     bench_parser.add_argument("--optimization-threshold", type=int, default=0,
                               help="Usage threshold for weak glyphs (default: 0)")
