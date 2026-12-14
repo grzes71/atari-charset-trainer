@@ -6,10 +6,11 @@ Dokumentacja narzędzia `atari-charset-trainer` przygotowana dla Agentów AI. Op
 
 ## 1. Przegląd narzędzia
 
-`atari-charset-trainer` to narzędzie do automatycznej generacji optymalnych zestawów znaków z zestawu obrazów wejściowych przy użyciu algorytmów grupowania (K-Means / K-Medoids).
+`atari-charset-trainer` to narzędzie do automatycznej generacji optymalnych zestawów znaków z zestawu obrazów wejściowych przy użyciu algorytmów grupowania (K-Means / K-Medoids), z opcjonalną metryką percepcyjną, dopracowaniem glifów piksel po pikselu, glifami przypiętymi oraz charsetami per ekran / grupa ekranów.
 
 Obsługiwane tryby:
 - `antic45` (domyślny): Atari ANTIC 4/5, glify 4x8, 2 bpp, 4 kolory (indeksy 0..3).
+- `antic45_strict`: jak `antic45`, ale z bankowaniem PF3 (kody `128..255` to aliasy glifów `0..127`); maksymalnie 128 unikalnych glifów.
 - `antic2`: Atari ANTIC 2 / Graphics 0, glify 8x8, 1 bpp, 2 kolory (indeksy 0..1).
 
 ---
@@ -51,6 +52,11 @@ python main.py train <path/to/dataset_dir> <path/to/output_dir> [opcje]
 - `--max-iters 100`: Maksymalna liczba iteracji algorytmu (domyślnie: 100).
 - `--optimize`: Włącza iteracyjną optymalizację zastępującą nieużywane / rzadkie znaki najsłabiej reprezentowanymi wzorcami.
 - `--optimization-threshold 0`: Próg użycia znaku kwalifikujący go do zastąpienia przy `--optimize`.
+- `--metric hamming|perceptual`: `perceptual` porównuje rozmyte kolory bloków (lepsze dla grafiki z ditheringiem); parametry `--blur 1.5`, `--hamming-weight 0.25`. Nie łączy się z `--cost-matrix`.
+- `--init kmeans++|random`: wybór glifów startowych (domyślnie `kmeans++`).
+- `--restarts N`: N treningów, zachowywany najlepszy (domyślnie 1).
+- `--refine`: dopracowanie glifów piksel po pikselu po klasteryzacji (`--refine-passes 5`).
+- `--pin PLIK`: glify niezmienne (font, HUD) z indeksowanego `.png` lub surowego `.bin`/`.fnt`; zajmują kody od 0.
 - `--cost-matrix "0,1;1,0"` lub `"0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0"`: Opcjonalna macierz wag błędu palety (kwadratowa, zgodna z trybem).
 
 **Wynik:**
@@ -95,13 +101,33 @@ python main.py simulate <path/to/dataset_dir> <path/to/output_dir/charset.model>
 
 ---
 
+### Krok opcjonalny: Charsety per ekran / grupa ekranów (`train-groups`)
+
+Dla gry z wieloma ekranami: trenuje osobny charset dla każdego ekranu (domyślnie), dla `--groups N` automatycznie dobranych grup podobnych ekranów albo dla grup z pliku `--group-file` (linie `nazwa: a.png b.png`). Przyjmuje te same opcje co `train` oraz `--pattern` i `--pad`.
+
+```bash
+python main.py train-groups <path/to/dataset_dir> <path/to/output_dir> [--groups N | --group-file grupy.txt] [opcje train]
+```
+
+**Wynik:** dla każdej grupy katalog `<output_dir>/<grupa>/` z `charset.model`, plikami eksportu (jak w Kroku 2) i `simulation/` z mapami ekranu (`*_screen.bin`, `*_screen.asm`); podsumowanie w `groups.json` i `groups_report.txt`.
+
+### Krok opcjonalny: Pomiar jakości (`benchmark`)
+
+```bash
+python main.py benchmark <path/to/dataset_dir> [--pattern '*.png'] [--seeds 0,1,2] [--json wynik.json] [opcje train]
+```
+
+Raportuje `pixel_error_pct`, `perceptual_error`, `worst_block_pct` i `unused_glyphs` (mniej = lepiej) dla kilku treningów ze stałymi ziarnami. Służy do porównywania ustawień.
+
+---
+
 ## 4. Pełne przykładowe wywołanie end-to-end
 
 Jeżeli masz katalog z plikami PNG w `./input_images`:
 
 ```bash
-# 1. Wygeneruj charset (128 znaków, z optymalizacją)
-python main.py train ./input_images ./output --glyphs 128 --optimize
+# 1. Wygeneruj charset (128 znaków; zalecane ustawienia dla grafiki z ditheringiem)
+python main.py train ./input_images ./output --glyphs 128 --metric perceptual --refine
 
 # 2. Wyeksportuj charset.bin oraz charset.dta / charset_mads.asm
 python main.py export ./output
@@ -135,22 +161,24 @@ Agent AI może również wywołać funkcje bezpośrednio z modułów Python:
 
 ```python
 from dataset import Dataset
-from trainer import KMeansTrainer
-from metrics import HammingMetric
+from fit import fit_charset
+from metrics import PerceptualMetric
 from exporter import save_model, export_all
 from simulator import run_simulation
 
 # Load dataset
 dataset = Dataset("./input_images", mode="antic45")
 
-# Train
-metric = HammingMetric()
-trainer = KMeansTrainer(metric, max_iters=100)
-glyphs, labels, iters = trainer.train(dataset.blocks, num_glyphs=128)
+# Train (K-Means + perceptual metric + pixel-level refinement)
+metric = PerceptualMetric(dataset.colormap, dataset.palette_size,
+                          pixel_aspect=dataset.mode_spec.pixel_aspect)
+glyphs, iters = fit_charset(dataset.blocks, metric, 128, algorithm="kmeans", refine=True,
+                            palette_size=dataset.palette_size)
 
-# Save model & Export
+# Save model & Export (metric_config lets simulate reuse the same metric)
 metrics_dict = {"total_blocks": len(dataset.blocks)}
-save_model("./output/charset.model", glyphs, dataset.colormap, "antic45", "kmeans", iters, metrics_dict)
+save_model("./output/charset.model", glyphs, dataset.colormap, "antic45", "kmeans", iters, metrics_dict,
+           metric_config=metric.config())
 export_all("./output/charset.model", "./output")
 
 # Generate screen maps & simulations
