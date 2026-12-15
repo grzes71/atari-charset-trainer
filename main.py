@@ -3,7 +3,7 @@ import sys
 import numpy as np
 from cli import get_parser
 from dataset import Dataset
-from metrics import HammingMetric, WeightedPaletteMetric, PerceptualMetric
+from metrics import HammingMetric, WeightedPaletteMetric, PerceptualMetric, InverseAwareMetric
 from fit import fit_charset, load_pinned_glyphs
 from exporter import save_model, export_all
 from simulator import run_simulation
@@ -47,6 +47,14 @@ def _check_mode_and_metric(args, dataset, mode_spec):
     else:
         print("Using metric: Hamming Distance")
         metric = HammingMetric()
+    if getattr(args, "inverse", False):
+        if dataset.palette_size != 2:
+            print("Error: --inverse is only available in --mode antic2 (inverse video of 1 bpp glyphs).",
+                  file=sys.stderr)
+            sys.exit(1)
+        metric = InverseAwareMetric(metric, dataset.palette_size)
+        metric_config = metric.config()
+        print("Inverse video enabled: screen codes 128..255 show glyphs 0..127 inverted")
     return metric, metric_config
 
 
@@ -270,6 +278,7 @@ def handle_benchmark(args) -> None:
             metric=args.metric,
             blur=args.blur,
             hamming_weight=args.hamming_weight,
+            inverse=args.inverse,
             init=args.init,
             restarts=args.restarts,
             refine=args.refine,

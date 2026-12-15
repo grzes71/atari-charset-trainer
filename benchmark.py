@@ -24,7 +24,7 @@ import numpy as np
 
 from blocks import reconstruct_from_blocks
 from dataset import Dataset
-from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric, PerceptualMetric
+from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric, PerceptualMetric, InverseAwareMetric
 from fit import fit_charset, load_pinned_glyphs
 
 
@@ -123,9 +123,7 @@ def evaluate_charset(dataset: Dataset, centroids: np.ndarray, metric: DistanceMe
     the reconstruction quality per image and in total.
     """
     blocks = dataset.blocks
-    dists = metric.compute_distances_batch(blocks, centroids)
-    labels = np.argmin(dists, axis=1)
-    reconstructed_blocks = centroids[labels]
+    labels, _, reconstructed_blocks, _ = metric.reconstruct(blocks, centroids)
 
     block_pixels = blocks.shape[1] * blocks.shape[2]
     block_mismatch = np.sum(reconstructed_blocks != blocks, axis=(1, 2))
@@ -176,6 +174,7 @@ def run_benchmark(
     metric: str = "hamming",
     blur: float = 1.5,
     hamming_weight: float = 0.25,
+    inverse: bool = False,
     init: str = "kmeans++",
     restarts: int = 1,
     refine: bool = False,
@@ -197,6 +196,8 @@ def run_benchmark(
         metric = WeightedPaletteMetric(cost_matrix)
     else:
         metric = HammingMetric()
+    if inverse:
+        metric = InverseAwareMetric(metric, dataset.palette_size)
 
     fixed = load_pinned_glyphs(pin, mode) if pin else None
     runs: List[RunResult] = []
@@ -237,7 +238,7 @@ def run_benchmark(
         dataset=dataset_dir,
         mode=mode,
         algorithm=algorithm,
-        metric=metric_name,
+        metric=metric_name + ("+inverse" if inverse else ""),
         init=init,
         restarts=restarts,
         refine=refine,

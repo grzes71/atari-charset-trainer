@@ -134,12 +134,10 @@ def run_simulation(
                     recon_blocks[use_high_bank] = high_bank_centroids[best_high[use_high_bank]]
             else:
                 # Find closest glyph for each block: (N, K)
-                dists = metric.compute_distances_batch(blocks, centroids)
-                labels = np.argmin(dists, axis=1)
-                screen_codes = labels
-
-                # Reconstruct blocks: (N, 8, 4)
-                recon_blocks = centroids[labels]
+                # Inverse-aware metrics (ANTIC 2 --inverse) may draw a glyph in inverse
+                # video, which is screen code + 128.
+                labels, inverted, recon_blocks, _ = metric.reconstruct(blocks, centroids)
+                screen_codes = labels + inverted.astype(np.intp) * 128
             
             # Reconstruct full image array: (H, W)
             recon_data = reconstruct_from_blocks(recon_blocks, (h, w), block_width=mode_spec.block_width)

@@ -162,6 +162,7 @@ Najważniejsze opcje treningu (dostępne także w `train-groups` i `benchmark`):
 | `--pin PLIK` | brak | Glify niezmienne (font, HUD): indeksowany `.png` w trybie docelowym lub surowy `.bin`/`.fnt`; zajmują kody od 0 |
 | `--optimize` | wył. | Zastępowanie słabych glifów (`--optimization-threshold`, `--max-optimization-iters`) |
 | `--cost-matrix` | brak | Macierz kosztów dla ważonej odległości palety (nie łączy się z `perceptual`) |
+| `--inverse` | wył. | Tylko `antic2`: każdy glif może być użyty także w inwersji (kody `128..255`) |
 
 Metryka percepcyjna jest zapisywana w `charset.model`, więc `simulate` używa jej automatycznie.
 
@@ -194,6 +195,11 @@ python main.py train dataset_1bpp/ output_antic2/ \
 ```
 
 W trybie `antic2` możesz również podać macierz kosztów 2x2, np. `--cost-matrix "0,1;1,0"`.
+
+**Inwersja znaków (`--inverse`, tylko `antic2`)**: w ANTIC 2 kody `128..255` wyświetlają glify `0..127` w negatywie (przy ustawionym bicie 1 rejestru CHACTL `$2F3`, domyślnie włączonym przez OS). Z opcją `--inverse` każdy blok jest dopasowywany zarówno do glifu, jak i do jego negatywu, a trening uwzględnia oba warianty. Np. pełny blok 8x8 nie zajmuje osobnego glifu `$FF`, tylko używa spacji w inwersji (kod `$80`). Mapy ekranu zawierają wtedy kody `128..255`. Na próbkach 1-bit (K-Means, 5 ziaren) błąd pikseli spada z 7.8% do 7.0%, a percepcyjny z 17.1 do 15.4; z `--metric perceptual --refine` błąd percepcyjny spada z 15.3 do 13.6.
+```bash
+python main.py train dataset_1bpp/ output_antic2/ --mode antic2 --inverse
+```
 
 Tryb **ANTIC 4/5 strict PF3 banking** aktywujesz parametrem `--mode antic45_strict`:
 ```bash
