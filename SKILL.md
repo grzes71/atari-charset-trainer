@@ -124,6 +124,7 @@ lower is better. Use it to compare settings before committing assets.
 | `--restarts N` | 1 | Train N times, keep the best (small gains, N times slower). |
 | `--blur`, `--hamming-weight` | 1.5, 0.25 | Perceptual metric tuning; higher hamming weight keeps exact pixels. |
 | `--cost-matrix "0,1;1,0"` | none | Custom per-colour error costs (not with `perceptual`). |
+| `--atari-palette pal\|ntsc\|FILE` | pal | Palette for turning image colours into Atari colour bytes (stored as `atari_colors` in `charset.model`, written to `colors.asm`). Generated pal/ntsc are approximations; pass the emulator's 768-byte .pal for exact values. |
 | `--glyph-grid WxH` | none | Learned glyphs made of WxH "fat pixels" (e.g. `2x2`: 4x4 cells per 8x8 glyph). Train once on many images, then reuse the charset via `--pin` for new images. |
 | `--inverse` | off | `antic2` only: glyphs may also be shown in inverse video (screen codes 128..255), e.g. a solid block reuses the space glyph. Recommended for GR.0 art. |
 | `--init kmeans++\|random` | kmeans++ | `random` reproduces pre-1.2.0 seeding. |
@@ -145,7 +146,9 @@ screen  ins 'out/sim/title_screen.bin'   ; 40x24 bytes for a full ANTIC 4 screen
 
 - Point the display list LMS at `screen` (mode line `$04` for ANTIC 4, `$05` for ANTIC 5,
   `$02` for ANTIC 2; add `$40` for LMS on the first line).
-- Set COLBK/COLPF0..2 (and COLPF3 for `antic45_strict`) to the palette used in the PNGs.
+- Colours: `export` writes `colors.asm` with `C_COLBK`, `C_COLPF0`... equates and a `set_colors`
+  routine (`icl 'out/colors.asm'`, then `jsr set_colors`). ANTIC 4/5: index 0..3 = COLBK, COLPF0,
+  COLPF1, COLPF2 (COLPF3 for codes 128..255). ANTIC 2: background COLPF2, pixel luminance COLPF1.
 - Per-screen charsets: load `out/<group>/charset.bin` for each group and switch CHBAS when
   the screen changes; mid-screen switching needs a DLI writing CHBASE (`$D409`).
 

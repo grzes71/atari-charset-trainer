@@ -57,6 +57,7 @@ python main.py train <path/to/dataset_dir> <path/to/output_dir> [opcje]
 - `--restarts N`: N treningów, zachowywany najlepszy (domyślnie 1).
 - `--refine`: dopracowanie glifów piksel po pikselu po klasteryzacji (`--refine-passes 5`).
 - `--inverse`: tylko `--mode antic2`; glify mogą być użyte w inwersji (kody `128..255` w mapie ekranu, wymaga bitu 1 CHACTL, domyślnie ustawiony).
+- `--atari-palette pal|ntsc|PLIK`: paleta Atari do dopasowania kolorów obrazu; wynik w `charset.model` (`atari_colors`) i w `colors.asm` z `export`.
 - `--glyph-grid WxH`: uczone glify z „grubych pikseli” WxH (np. `2x2` = siatka 4x4 w glifie 8x8); musi dzielić rozmiar glifu.
 - `--pin PLIK`: glify niezmienne (font, HUD) z indeksowanego `.png` lub surowego `.bin`/`.fnt`; zajmują kody od 0.
 - `--cost-matrix "0,1;1,0"` lub `"0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0"`: Opcjonalna macierz wag błędu palety (kwadratowa, zgodna z trybem).
@@ -81,6 +82,7 @@ python main.py export <path/to/output_dir>
 4. `charset.png` — Obraz podglądowy zestawu znaków (siatka 16 kolumn, przeskalowany x8).
 5. `glyph_usage.csv` — Plik CSV ze statystykami użycia i złożoności każdego znaku.
 6. `training_report.txt` — Raport podsumowujący błędy rekonstrukcji oraz najczęściej używane znaki.
+7. `colors.asm` — Wartości rejestrów kolorów Atari (stałe `C_COLBK`, `C_COLPF0`… i procedura `set_colors`).
 
 ---
 

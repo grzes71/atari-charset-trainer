@@ -34,7 +34,8 @@ def save_model(
     training_metrics: dict,
     cost_matrix: Optional[np.ndarray] = None,
     metric_config: Optional[dict] = None,
-    glyph_grid: Optional[Tuple[int, int]] = None
+    glyph_grid: Optional[Tuple[int, int]] = None,
+    atari_colors: Optional[dict] = None
 ) -> None:
     """Serializes the trained charset and metadata to a JSON model file."""
     mode_spec = get_mode_spec(mode)
@@ -47,6 +48,7 @@ def save_model(
         "cost_matrix": cost_matrix.tolist() if cost_matrix is not None else None,
         "metric": metric_config,
         "glyph_grid": list(glyph_grid) if glyph_grid else None,
+        "atari_colors": atari_colors,
         "metrics": training_metrics,
         "glyphs": [
             {
@@ -72,8 +74,15 @@ def load_model(model_path: str) -> dict:
     with open(model_path, 'r', encoding='utf-8') as f:
         return json.load(f)
 
-def export_all(model_path: str, output_dir: str) -> None:
-    """Reads a charset.model and generates all export formats in the output directory."""
+def export_all(model_path: str, output_dir: str, atari_palette: Optional[str] = None) -> None:
+    """
+    Reads a charset.model and generates all export formats in the output directory.
+
+    atari_palette: 'pal', 'ntsc' or a 768-byte palette file for colors.asm. If None, the
+    mapping stored in the model is used, or 'pal' for models without one.
+    """
+    from atari_palette import colours_asm, map_colours
+
     model_data = load_model(model_path)
     mode = model_data.get("mode", "antic45")
     mode_spec = get_mode_spec(mode)
@@ -83,6 +92,13 @@ def export_all(model_path: str, output_dir: str) -> None:
     num_glyphs = len(glyphs_data)
     
     os.makedirs(output_dir, exist_ok=True)
+
+    # 0. Atari colour registers (colors.asm)
+    atari_colors = model_data.get("atari_colors")
+    if atari_palette is not None or not atari_colors:
+        atari_colors = map_colours(colormap_flat, mode, atari_palette or "pal")
+    with open(os.path.join(output_dir, "colors.asm"), "w", encoding="utf-8") as f:
+        f.write(colours_asm(atari_colors, mode))
     
     # 1. Export charset.bin
     bin_path = os.path.join(output_dir, "charset.bin")
@@ -180,6 +196,12 @@ def export_all(model_path: str, output_dir: str) -> None:
         f.write(f"Total Iterations:    {model_data['total_iterations']}\n")
         f.write(f"Glyph Count:         {num_glyphs}\n\n")
         
+        f.write(f"Atari Colours ({atari_colors['palette']}, nearest match):\n")
+        for reg in atari_colors["registers"]:
+            src = reg["rgb"] if reg["rgb"] is not None else "-"
+            f.write(f"  {reg['register']:<7} ({reg['shadow']}) = {reg['atari']}  index {reg['index']} rgb {src}\n")
+        f.write("\n")
+
         f.write("Dataset Metrics:\n")
         f.write("----------------\n")
         f.write(f"Processed Images:    {metrics.get('total_images', 'N/A')}\n")
