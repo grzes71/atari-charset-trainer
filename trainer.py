@@ -7,31 +7,78 @@ from metrics import DistanceMetric
 INIT_METHODS = ("random", "kmeans++")
 
 
-def best_pixel_colours(cluster_blocks: np.ndarray, cost: np.ndarray) -> np.ndarray:
+def check_glyph_grid(cell: Optional[Tuple[int, int]], block_shape: Tuple[int, int]) -> None:
+    """Validates that a (width, height) cell tiles the (8, W) glyph exactly."""
+    if cell is None:
+        return
+    cw, ch = cell
+    h, w = block_shape
+    if cw <= 0 or ch <= 0 or w % cw or h % ch:
+        raise ValueError(
+            f"Glyph grid {cw}x{ch} does not tile a {w}x{h} glyph: width must divide {w} and height must divide {h}."
+        )
+
+
+def best_pixel_colours(
+    cluster_blocks: np.ndarray, cost: np.ndarray, cell: Optional[Tuple[int, int]] = None
+) -> np.ndarray:
     """
     For each pixel position, picks the palette colour with the lowest total cost over
     all blocks in the cluster. With a 0/1 cost (Hamming) this is a per-pixel majority
     vote, which is the exact best glyph for that cluster.
 
+    With a glyph grid (cell = (width, height)) the glyph is made of "fat pixels": every
+    cell gets one colour, chosen over all pixels of the cell in all blocks.
+
     Args:
         cluster_blocks: (M, 8, W) palette indices.
         cost: (P, P) matrix, cost[u, v] = cost of drawing v where u is wanted.
+        cell: optional (width, height) of a fat pixel.
     """
     palette_size = cost.shape[0]
-    # counts[p, u] = how many blocks want colour u at pixel p
-    flat = cluster_blocks.reshape(len(cluster_blocks), -1)
-    counts = np.stack([(flat == u).sum(axis=0) for u in range(palette_size)], axis=1)
-    totals = counts @ cost  # (pixels, P): total cost of choosing v at each pixel
-    return np.argmin(totals, axis=1).astype(np.uint8).reshape(cluster_blocks.shape[1:])
+    h, w = cluster_blocks.shape[1:]
+    # counts[y, x, u] = how many blocks want colour u at pixel (y, x)
+    counts = np.stack([(cluster_blocks == u).sum(axis=0) for u in range(palette_size)], axis=-1)
+    if cell is None:
+        totals = counts @ cost  # total cost of choosing v at each pixel
+        return np.argmin(totals, axis=-1).astype(np.uint8)
+    cw, ch = cell
+    cells = counts.reshape(h // ch, ch, w // cw, cw, palette_size).sum(axis=(1, 3))
+    choice = np.argmin(cells @ cost, axis=-1).astype(np.uint8)
+    return np.repeat(np.repeat(choice, ch, axis=0), cw, axis=1)
+
+
+def project_to_grid(glyphs: np.ndarray, cost: np.ndarray, cell: Optional[Tuple[int, int]]) -> np.ndarray:
+    """Turns each glyph into the closest fat-pixel glyph (per-cell lowest cost colour)."""
+    if cell is None:
+        return glyphs
+    return np.array([best_pixel_colours(g[np.newaxis], cost, cell) for g in glyphs], dtype=np.uint8).reshape(glyphs.shape)
 
 
 class Trainer(ABC):
-    def __init__(self, metric: DistanceMetric, max_iters: int = 100, init: str = "random"):
+    def __init__(
+        self,
+        metric: DistanceMetric,
+        max_iters: int = 100,
+        init: str = "random",
+        glyph_grid: Optional[Tuple[int, int]] = None,
+    ):
         if init not in INIT_METHODS:
             raise ValueError(f"Unknown init method '{init}'. Available: {', '.join(INIT_METHODS)}")
         self.metric: DistanceMetric = metric
         self.max_iters: int = max_iters
         self.init: str = init
+        # (width, height) of a "fat pixel"; learned glyphs are constant on each cell.
+        self.glyph_grid: Optional[Tuple[int, int]] = tuple(glyph_grid) if glyph_grid else None
+        self._cost: Optional[np.ndarray] = None
+
+    def _prepare(self, blocks: np.ndarray) -> None:
+        check_glyph_grid(self.glyph_grid, blocks.shape[1:])
+        palette_size = max(1, int(np.max(blocks)) + 1)
+        self._cost = self.metric.pixel_cost_matrix(palette_size)
+
+    def _project(self, glyphs: np.ndarray) -> np.ndarray:
+        return project_to_grid(glyphs, self._cost, self.glyph_grid)
 
     @abstractmethod
     def train(
@@ -82,6 +129,8 @@ class Trainer(ABC):
         else:
             replace = len(blocks) < n_free
             free = blocks[np.random.choice(len(blocks), n_free, replace=replace)].copy()
+        if len(free):
+            free = self._project(free)
         return np.concatenate([start, free]).astype(np.uint8), n_fixed
 
     def _kmeanspp(self, blocks: np.ndarray, count: int, existing: np.ndarray) -> np.ndarray:
@@ -143,8 +192,8 @@ class KMeansTrainer(Trainer):
         if N == 0:
             raise ValueError("Training dataset contains 0 blocks.")
 
-        palette_size = max(1, int(np.max(blocks)) + 1)
-        cost = self.metric.pixel_cost_matrix(palette_size)
+        self._prepare(blocks)
+        cost = self._cost
         centroids, n_fixed = self._initial_centroids(blocks, num_glyphs, init_centroids, fixed_glyphs)
 
         labels = np.zeros(N, dtype=np.intp)
@@ -161,9 +210,9 @@ class KMeansTrainer(Trainer):
                 cluster_mask = (labels == j)
                 if np.any(cluster_mask):
                     members = self.metric.align(blocks[cluster_mask], centroids[j])
-                    centroids[j] = best_pixel_colours(members, cost)
+                    centroids[j] = best_pixel_colours(members, cost, self.glyph_grid)
                 else:
-                    centroids[j] = blocks[np.random.choice(N)]
+                    centroids[j] = self._project(blocks[np.random.choice(N)][np.newaxis])[0]
 
             if np.array_equal(centroids, old_centroids):
                 break
@@ -180,6 +229,7 @@ class KMedoidsTrainer(Trainer):
         if N == 0:
             raise ValueError("Training dataset contains 0 blocks.")
 
+        self._prepare(blocks)
         centroids, n_fixed = self._initial_centroids(blocks, num_glyphs, init_centroids, fixed_glyphs)
 
         labels = np.zeros(N, dtype=np.intp)
@@ -205,9 +255,10 @@ class KMedoidsTrainer(Trainer):
                     else:
                         pair_dists = self.metric.compute_distances_batch(cluster_blocks, cluster_blocks)
                         best_idx = np.argmin(np.sum(pair_dists, axis=1))
-                    centroids[j] = cluster_blocks[best_idx]
+                    # With a glyph grid the medoid is snapped to the nearest fat-pixel glyph.
+                    centroids[j] = self._project(cluster_blocks[best_idx][np.newaxis])[0]
                 else:
-                    centroids[j] = blocks[np.random.choice(N)]
+                    centroids[j] = self._project(blocks[np.random.choice(N)][np.newaxis])[0]
 
             if np.array_equal(centroids, old_centroids):
                 break

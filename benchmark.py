@@ -25,7 +25,7 @@ import numpy as np
 from blocks import reconstruct_from_blocks
 from dataset import Dataset
 from metrics import DistanceMetric, HammingMetric, WeightedPaletteMetric, PerceptualMetric, InverseAwareMetric
-from fit import fit_charset, load_pinned_glyphs
+from fit import fit_charset, load_pinned_glyphs, parse_glyph_grid
 
 
 @dataclass
@@ -175,6 +175,7 @@ def run_benchmark(
     blur: float = 1.5,
     hamming_weight: float = 0.25,
     inverse: bool = False,
+    glyph_grid=None,
     init: str = "kmeans++",
     restarts: int = 1,
     refine: bool = False,
@@ -200,6 +201,7 @@ def run_benchmark(
         metric = InverseAwareMetric(metric, dataset.palette_size)
 
     fixed = load_pinned_glyphs(pin, mode) if pin else None
+    grid = parse_glyph_grid(glyph_grid) if isinstance(glyph_grid, str) else glyph_grid
     runs: List[RunResult] = []
     for seed in seeds:
         np.random.seed(seed)
@@ -219,6 +221,7 @@ def run_benchmark(
             refine_passes=refine_passes,
             fixed_glyphs=fixed,
             palette_size=dataset.palette_size,
+            glyph_grid=grid,
         )
         seconds = time.perf_counter() - start
         centroids = np.array([g.bitmap for g in glyph_list], dtype=np.uint8)
@@ -238,7 +241,7 @@ def run_benchmark(
         dataset=dataset_dir,
         mode=mode,
         algorithm=algorithm,
-        metric=metric_name + ("+inverse" if inverse else ""),
+        metric=metric_name + ("+inverse" if inverse else "") + (f"+grid{grid[0]}x{grid[1]}" if grid else ""),
         init=init,
         restarts=restarts,
         refine=refine,

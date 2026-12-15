@@ -72,6 +72,7 @@ def auto_groups(
     metric: DistanceMetric,
     fixed_glyphs: Optional[np.ndarray] = None,
     log: Optional[Callable[[str], None]] = None,
+    glyph_grid=None,
 ) -> List[List[int]]:
     """
     Agglomerative grouping. Starts with one group per image and repeatedly merges the
@@ -90,7 +91,7 @@ def auto_groups(
         state = np.random.get_state()
         np.random.seed(12345)  # same seed for every candidate keeps the scores comparable
         glyphs, _ = fit_charset(blocks, metric, num_glyphs, algorithm="kmeans", max_iters=30,
-                                fixed_glyphs=fixed_glyphs)
+                                fixed_glyphs=fixed_glyphs, glyph_grid=glyph_grid)
         np.random.set_state(state)
         centroids = np.array([g.bitmap for g in glyphs], dtype=np.uint8)
         return total_error(blocks, centroids, metric)
@@ -131,11 +132,12 @@ def resolve_groups(
     group_file: Optional[str] = None,
     fixed_glyphs: Optional[np.ndarray] = None,
     log: Optional[Callable[[str], None]] = None,
+    glyph_grid=None,
 ) -> List[Group]:
     """groups=None or 0 -> one per image; N -> auto grouping; group_file wins if given."""
     if group_file:
         return parse_group_file(group_file, dataset.filenames)
     if not groups or groups >= len(dataset.images):
         return per_image_groups(dataset.filenames)
-    found = auto_groups(image_blocks_of(dataset), groups, num_glyphs, metric, fixed_glyphs, log)
+    found = auto_groups(image_blocks_of(dataset), groups, num_glyphs, metric, fixed_glyphs, log, glyph_grid)
     return [(f"group{k + 1:02d}", members) for k, members in enumerate(found)]
