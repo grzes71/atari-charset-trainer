@@ -39,6 +39,30 @@ class DistanceMetric(ABC):
         """
         return 1.0 - np.eye(palette_size)
 
+    def config(self) -> dict:
+        """Serializable description of the metric, stored in charset.model."""
+        return {"type": "hamming"}
+
+    def align(self, blocks: np.ndarray, glyph: np.ndarray) -> np.ndarray:
+        """
+        Returns the blocks as the glyph actually reproduces them. For plain metrics this is
+        the blocks unchanged; InverseAwareMetric flips blocks that match the glyph's inverse.
+        """
+        return blocks
+
+    def reconstruct(self, blocks: np.ndarray, centroids: np.ndarray):
+        """
+        Maps every block to its best glyph.
+
+        Returns (labels, inverted, reconstructed_blocks, errors), where `inverted` marks blocks
+        drawn with the inverse-video variant of their glyph (always False here).
+        """
+        dists = self.compute_distances_batch(blocks, centroids)
+        labels = np.argmin(dists, axis=1)
+        errors = dists[np.arange(len(blocks)), labels]
+        inverted = np.zeros(len(blocks), dtype=bool)
+        return labels, inverted, centroids[labels], errors
+
 class HammingMetric(DistanceMetric):
     def compute_distance(self, a: np.ndarray, b: np.ndarray) -> float:
         return float(np.sum(a != b))
@@ -58,6 +82,9 @@ class WeightedPaletteMetric(DistanceMetric):
         
     def pixel_cost_matrix(self, palette_size: int) -> np.ndarray:
         return self.cost_matrix[:palette_size, :palette_size]
+
+    def config(self) -> dict:
+        return {"type": "weighted_palette"}
 
     def compute_distance(self, a: np.ndarray, b: np.ndarray) -> float:
         # Cast to integer for safe indexing
@@ -184,8 +211,75 @@ class PerceptualMetric(DistanceMetric):
         return out
 
 
+class InverseAwareMetric(DistanceMetric):
+    """
+    Wraps a 2-colour metric so that every glyph can also be drawn in inverse video.
+
+    On ANTIC 2 (GR.0) screen codes 128..255 show glyph (code - 128) with pixels inverted
+    (with CHACTL bit 1 set, the OS default). A block therefore matches a glyph if it is
+    close to the glyph *or* to its negative, which effectively doubles the number of shapes
+    a 128-glyph charset can show. For example a solid block and an empty block need only
+    one glyph.
+    """
+
+    def __init__(self, base: DistanceMetric, palette_size: int = 2):
+        if palette_size != 2:
+            raise ValueError("Inverse video is only available in 2-colour (ANTIC 2) mode.")
+        self.base = base
+        self.palette_size = palette_size
+
+    @staticmethod
+    def invert(blocks: np.ndarray) -> np.ndarray:
+        return (1 - np.asarray(blocks, dtype=np.uint8)).astype(np.uint8)
+
+    def _both(self, blocks, centroids):
+        normal = self.base.compute_distances_batch(blocks, centroids)
+        inverse = self.base.compute_distances_batch(blocks, self.invert(centroids))
+        return normal, inverse
+
+    def compute_distance(self, a: np.ndarray, b: np.ndarray) -> float:
+        return float(self.compute_distances_batch(a[np.newaxis], b[np.newaxis])[0, 0])
+
+    def compute_distances_batch(self, blocks: np.ndarray, centroids: np.ndarray) -> np.ndarray:
+        normal, inverse = self._both(blocks, centroids)
+        return np.minimum(normal, inverse)
+
+    def pixel_cost_matrix(self, palette_size: int) -> np.ndarray:
+        return self.base.pixel_cost_matrix(palette_size)
+
+    def config(self) -> dict:
+        cfg = dict(self.base.config())
+        cfg["inverse"] = True
+        return cfg
+
+    def align(self, blocks: np.ndarray, glyph: np.ndarray) -> np.ndarray:
+        if len(blocks) == 0:
+            return blocks
+        normal, inverse = self._both(blocks, glyph[np.newaxis])
+        flip = inverse[:, 0] < normal[:, 0]
+        out = blocks.copy()
+        out[flip] = self.invert(blocks[flip])
+        return out
+
+    def reconstruct(self, blocks: np.ndarray, centroids: np.ndarray):
+        normal, inverse = self._both(blocks, centroids)
+        rows = np.arange(len(blocks))
+        best_n = np.argmin(normal, axis=1)
+        best_i = np.argmin(inverse, axis=1)
+        err_n = normal[rows, best_n]
+        err_i = inverse[rows, best_i]
+        inverted = err_i < err_n
+        labels = np.where(inverted, best_i, best_n).astype(np.intp)
+        recon = centroids[labels].copy()
+        recon[inverted] = self.invert(recon[inverted])
+        return labels, inverted, recon, np.minimum(err_n, err_i)
+
+
 def metric_from_config(config, colormap, palette_size: int, cost_matrix=None) -> DistanceMetric:
-    """Rebuilds a metric from its saved configuration (see PerceptualMetric.config)."""
+    """Rebuilds a metric from its saved configuration (see DistanceMetric.config)."""
+    if config and config.get("inverse"):
+        base_cfg = {k: v for k, v in config.items() if k != "inverse"}
+        return InverseAwareMetric(metric_from_config(base_cfg, colormap, palette_size, cost_matrix), palette_size)
     if config and config.get("type") == "perceptual":
         return PerceptualMetric(
             colormap,

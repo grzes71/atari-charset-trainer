@@ -83,6 +83,9 @@ def add_training_options(p: argparse.ArgumentParser) -> None:
                      help="Perceptual metric: blur strength in screen pixels, 0 = none (default: 1.5)")
     p.add_argument("--hamming-weight", type=float, default=0.25,
                      help="Perceptual metric: weight of the exact pixel-mismatch term (default: 0.25)")
+    p.add_argument("--inverse", action="store_true",
+                     help="ANTIC 2 only: also use each glyph in inverse video (screen codes 128..255), "
+                          "so e.g. a solid block reuses the space glyph. Needs CHACTL bit 1 set (OS default).")
     p.add_argument("--init", choices=["kmeans++", "random"], default="kmeans++",
                      help="How starting glyphs are chosen (default: kmeans++, spreads seeds over different-looking blocks)")
     p.add_argument("--restarts", type=int, default=1,
@@ -182,6 +185,9 @@ def get_parser() -> argparse.ArgumentParser:
                      help="Perceptual metric: blur strength in screen pixels, 0 = none (default: 1.5)")
     bench_parser.add_argument("--hamming-weight", type=float, default=0.25,
                      help="Perceptual metric: weight of the exact pixel-mismatch term (default: 0.25)")
+    bench_parser.add_argument("--inverse", action="store_true",
+                     help="ANTIC 2 only: also use each glyph in inverse video (screen codes 128..255), "
+                          "so e.g. a solid block reuses the space glyph. Needs CHACTL bit 1 set (OS default).")
     bench_parser.add_argument("--init", choices=["kmeans++", "random"], default="kmeans++",
                      help="How starting glyphs are chosen (default: kmeans++, spreads seeds over different-looking blocks)")
     bench_parser.add_argument("--restarts", type=int, default=1,

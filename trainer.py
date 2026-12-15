@@ -160,7 +160,8 @@ class KMeansTrainer(Trainer):
             for j in range(n_fixed, num_glyphs):
                 cluster_mask = (labels == j)
                 if np.any(cluster_mask):
-                    centroids[j] = best_pixel_colours(blocks[cluster_mask], cost)
+                    members = self.metric.align(blocks[cluster_mask], centroids[j])
+                    centroids[j] = best_pixel_colours(members, cost)
                 else:
                     centroids[j] = blocks[np.random.choice(N)]
 
@@ -194,7 +195,7 @@ class KMedoidsTrainer(Trainer):
             for j in range(n_fixed, num_glyphs):
                 cluster_mask = (labels == j)
                 if np.any(cluster_mask):
-                    cluster_blocks = blocks[cluster_mask]
+                    cluster_blocks = self.metric.align(blocks[cluster_mask], centroids[j])
                     # Sub-sample candidates on big clusters to bound time and memory.
                     if len(cluster_blocks) > 200:
                         candidate_indices = np.random.choice(len(cluster_blocks), 200, replace=False)
