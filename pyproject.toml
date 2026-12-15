@@ -41,5 +41,6 @@ py-modules = [
     "benchmark",
     "fit",
     "groups",
+    "atari_palette",
     "generate_data"
 ]

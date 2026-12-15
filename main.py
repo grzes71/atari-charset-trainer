@@ -6,6 +6,7 @@ from dataset import Dataset
 from metrics import HammingMetric, WeightedPaletteMetric, PerceptualMetric, InverseAwareMetric
 from fit import fit_charset, load_pinned_glyphs, parse_glyph_grid
 from trainer import check_glyph_grid
+from atari_palette import map_colours
 from exporter import save_model, export_all
 from simulator import run_simulation
 from video_mode import get_mode_spec
@@ -127,6 +128,14 @@ def _train_and_save(args, dataset, metric, metric_config, fixed, output_dir):
         "total_images": len(dataset.images)
     }
 
+    try:
+        atari_colors = map_colours(dataset.colormap, args.mode, args.atari_palette)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+    print("Atari colours (" + atari_colors["palette"] + "): " + ", ".join(
+        f"{r['register']}={r['atari']}" for r in atari_colors["registers"]))
+
     model_path = os.path.join(output_dir, "charset.model")
     print(f"Saving serialized model to '{model_path}'...")
     try:
@@ -140,7 +149,8 @@ def _train_and_save(args, dataset, metric, metric_config, fixed, output_dir):
             metrics_dict,
             cost_matrix=args.cost_matrix,
             metric_config=metric_config,
-            glyph_grid=args.glyph_grid_cell
+            glyph_grid=args.glyph_grid_cell,
+            atari_colors=atari_colors
         )
         print("Model saved successfully.")
     except Exception as e:
@@ -247,11 +257,12 @@ def handle_export(args) -> None:
         sys.exit(1)
         
     try:
-        export_all(model_path, args.output)
+        export_all(model_path, args.output, atari_palette=args.atari_palette)
         print(f"All export assets successfully generated in '{args.output}':")
         print("  - charset.bin")
         print("  - charset_mads.asm")
         print("  - charset.dta")
+        print("  - colors.asm")
         print("  - charset.png")
         print("  - glyph_usage.csv")
         print("  - training_report.txt")

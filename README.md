@@ -62,6 +62,7 @@ metrics.py                # Definicje metryk odległości (Hamming, Weighted Pal
 trainer.py                # Implementacje algorytmów KMeans i KMedoids (inicjalizacja kmeans++, glify przypięte)
 optimizer.py              # Iteracyjny optymalizator słabych/nieużywanych glifów
 fit.py                    # Wspólny potok treningu: restarty, --refine, ładowanie glifów przypiętych (--pin)
+atari_palette.py          # Dopasowanie kolorów obrazu do palety Atari i rejestrów kolorów (colors.asm)
 groups.py                 # Charsety per ekran / grupa ekranów (automatyczne grupowanie, plik grup)
 benchmark.py              # Powtarzalny benchmark jakości rekonstrukcji
 video_mode.py             # Parametry trybów (szerokość bloku, bpp, proporcje piksela)
@@ -163,6 +164,7 @@ Najważniejsze opcje treningu (dostępne także w `train-groups` i `benchmark`):
 | `--optimize` | wył. | Zastępowanie słabych glifów (`--optimization-threshold`, `--max-optimization-iters`) |
 | `--cost-matrix` | brak | Macierz kosztów dla ważonej odległości palety (nie łączy się z `perceptual`) |
 | `--inverse` | wył. | Tylko `antic2`: każdy glif może być użyty także w inwersji (kody `128..255`) |
+| `--atari-palette pal\|ntsc\|PLIK` | `pal` | Paleta Atari do zamiany kolorów obrazu na wartości rejestrów (patrz „Kolory Atari” w sekcji Eksport) |
 | `--glyph-grid WxH` | brak | Glify z „grubych pikseli” WxH, np. `2x2` (siatka 4x4 w glifie 8x8); glify przypięte bez zmian |
 
 Metryka percepcyjna jest zapisywana w `charset.model`, więc `simulate` używa jej automatycznie.
@@ -240,6 +242,16 @@ atari-charset-trainer export output/
 * `charset.png` – Siatka podglądu zestawu znaków w skali 8x (wyświetlana bez rozmycia krawędzi - Nearest Neighbor).
 * `glyph_usage.csv` – Statystyki użycia każdego znaku, jego złożoność i skumulowany błąd rekonstrukcji.
 * `training_report.txt` – Szczegółowy raport podsumowujący trening (błędy średnie/maksymalne, nieużywane znaki, top 10 najczęstszych znaków, tekstowy histogram).
+
+**Kolory Atari (`colors.asm`, `atari_colors` w `charset.model`)**: `train` dopasowuje każdy kolor RGB z palety PNG do najbliższego koloru Atari (bajt `barwa*16 + jasność`) i przypisuje go do rejestru używanego przez tryb. `charset.model` zawiera pole `atari_colors` z kolorem RGB, wartością Atari, rejestrem i adresem cienia, a `export` zapisuje `colors.asm` (stałe `C_COLBK`, `C_COLPF0`… oraz procedurę `set_colors`).
+
+| Tryb | Indeks 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| `antic45` | COLBK `$2C8` | COLPF0 `$2C4` | COLPF1 `$2C5` | COLPF2 `$2C6` (COLPF3 dla kodów 128..255) |
+| `antic45_strict` | COLBK | COLPF0 | COLPF1 i COLPF2 | COLPF3 `$2C7` |
+| `antic2` | COLPF2 (tło, też COLBK) | jasność w COLPF1, barwa z COLPF2 | | |
+
+Palety `pal` (domyślna) i `ntsc` są generowane i przybliżone. Dla dokładnego dopasowania podaj plik palety emulatora (768 bajtów, np. eksport z Altirry): `--atari-palette moja.pal`. `export --atari-palette ...` przelicza kolory bez ponownego treningu.
 
 ### 3. Symulacja (Subcommand: `simulate`)
 

@@ -89,6 +89,9 @@ def add_training_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--glyph-grid", default=None, metavar="WxH",
                      help="Build every learned glyph from 'fat pixels' of WxH screen pixels, e.g. 2x2 "
                           "(4x4 cells in an ANTIC 2 glyph). Must divide the glyph size. Pinned glyphs are not affected.")
+    p.add_argument("--atari-palette", default="pal",
+                     help="Atari palette used to turn the image colours into colour register values: "
+                          "'pal', 'ntsc' (generated approximations) or a 768-byte .pal/.act file from an emulator (default: pal)")
     p.add_argument("--init", choices=["kmeans++", "random"], default="kmeans++",
                      help="How starting glyphs are chosen (default: kmeans++, spreads seeds over different-looking blocks)")
     p.add_argument("--restarts", type=int, default=1,
@@ -151,6 +154,10 @@ def get_parser() -> argparse.ArgumentParser:
     # Export command
     export_parser = subparsers.add_parser("export", help="Export a trained model to final files")
     export_parser.add_argument("output", help="Path to training output directory containing charset.model")
+    export_parser.add_argument("--atari-palette", default=None,
+                     help="Atari palette used to turn the image colours into colour register values: "
+                          "'pal', 'ntsc' (generated approximations) or a 768-byte .pal/.act file from an emulator. Default: the mapping stored in the model")
+
     
     # Simulate command
     simulate_parser = subparsers.add_parser("simulate", help="Run simulation using a trained model")
