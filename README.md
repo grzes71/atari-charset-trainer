@@ -163,6 +163,7 @@ Najważniejsze opcje treningu (dostępne także w `train-groups` i `benchmark`):
 | `--optimize` | wył. | Zastępowanie słabych glifów (`--optimization-threshold`, `--max-optimization-iters`) |
 | `--cost-matrix` | brak | Macierz kosztów dla ważonej odległości palety (nie łączy się z `perceptual`) |
 | `--inverse` | wył. | Tylko `antic2`: każdy glif może być użyty także w inwersji (kody `128..255`) |
+| `--glyph-grid WxH` | brak | Glify z „grubych pikseli” WxH, np. `2x2` (siatka 4x4 w glifie 8x8); glify przypięte bez zmian |
 
 Metryka percepcyjna jest zapisywana w `charset.model`, więc `simulate` używa jej automatycznie.
 
@@ -199,6 +200,15 @@ W trybie `antic2` możesz również podać macierz kosztów 2x2, np. `--cost-mat
 **Inwersja znaków (`--inverse`, tylko `antic2`)**: w ANTIC 2 kody `128..255` wyświetlają glify `0..127` w negatywie (przy ustawionym bicie 1 rejestru CHACTL `$2F3`, domyślnie włączonym przez OS). Z opcją `--inverse` każdy blok jest dopasowywany zarówno do glifu, jak i do jego negatywu, a trening uwzględnia oba warianty. Np. pełny blok 8x8 nie zajmuje osobnego glifu `$FF`, tylko używa spacji w inwersji (kod `$80`). Mapy ekranu zawierają wtedy kody `128..255`. Na próbkach 1-bit (K-Means, 5 ziaren) błąd pikseli spada z 7.8% do 7.0%, a percepcyjny z 17.1 do 15.4; z `--metric perceptual --refine` błąd percepcyjny spada z 15.3 do 13.6.
 ```bash
 python main.py train dataset_1bpp/ output_antic2/ --mode antic2 --inverse
+```
+
+**Glify z „grubych pikseli” (`--glyph-grid WxH`)**: każdy uczony glif składa się z komórek WxH pikseli w jednym kolorze, np. `--glyph-grid 2x2` daje siatkę 4x4 w glifie ANTIC 2. Siatka 2x2 ma 32 768 możliwych kształtów (z inwersją), więc trener wybiera 128 najlepiej pasujących do obrazów. Taki zestaw, wyuczony raz na większej bazie obrazów 1-bit, może służyć jako stały charset dla nowych obrazów (wtedy w `train` podaj go przez `--pin`). Na próbkach: 8.9% błędnych pikseli (bez siatki 7.0%), a na obrazie spoza treningu tyle samo co glify dowolne. Szczegóły: `benchmarks/FAT-PIXEL-GRID.md`.
+```bash
+python main.py train baza_1bpp/ zestaw_2x2/ --mode antic2 --inverse --glyph-grid 2x2 --restarts 5
+python main.py export zestaw_2x2/
+# nowy obraz ze stałym zestawem: wszystkie 128 glifów przypięte
+python main.py train nowe/ wynik/ --mode antic2 --inverse --pin zestaw_2x2/charset.bin
+python main.py simulate nowe/ wynik/charset.model symulacja/
 ```
 
 Tryb **ANTIC 4/5 strict PF3 banking** aktywujesz parametrem `--mode antic45_strict`:

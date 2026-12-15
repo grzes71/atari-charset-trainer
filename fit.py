@@ -13,15 +13,27 @@ from blocks import split_to_blocks
 from glyph import Glyph
 from metrics import DistanceMetric
 from optimizer import optimize_charset
-from trainer import KMeansTrainer, KMedoidsTrainer, Trainer
+from trainer import KMeansTrainer, KMedoidsTrainer, Trainer, check_glyph_grid, project_to_grid
 from video_mode import get_mode_spec
 
 
-def make_trainer(algorithm: str, metric: DistanceMetric, max_iters: int, init: str = "kmeans++") -> Trainer:
+def parse_glyph_grid(text: Optional[str]) -> Optional[Tuple[int, int]]:
+    """'2x2' -> (2, 2): width x height of a fat pixel in screen pixels. None/'' -> None."""
+    if not text:
+        return None
+    try:
+        w, h = (int(v) for v in text.lower().split("x"))
+    except ValueError:
+        raise ValueError(f"Invalid glyph grid '{text}', expected WIDTHxHEIGHT such as 2x2.")
+    return (w, h)
+
+
+def make_trainer(algorithm: str, metric: DistanceMetric, max_iters: int, init: str = "kmeans++",
+                 glyph_grid: Optional[Tuple[int, int]] = None) -> Trainer:
     if algorithm == "kmeans":
-        return KMeansTrainer(metric, max_iters=max_iters, init=init)
+        return KMeansTrainer(metric, max_iters=max_iters, init=init, glyph_grid=glyph_grid)
     if algorithm == "kmedoids":
-        return KMedoidsTrainer(metric, max_iters=max_iters, init=init)
+        return KMedoidsTrainer(metric, max_iters=max_iters, init=init, glyph_grid=glyph_grid)
     raise ValueError(f"Unknown algorithm '{algorithm}'.")
 
 
@@ -66,16 +78,17 @@ def total_error(blocks: np.ndarray, centroids: np.ndarray, metric: DistanceMetri
     return float(metric.compute_distances_batch(blocks, centroids).min(axis=1).sum())
 
 
-def _single_pixel_variants(glyph: np.ndarray, palette_size: int) -> np.ndarray:
-    """All glyphs that differ from `glyph` in exactly one pixel: (pixels*(P-1), 8, W)."""
+def _single_pixel_variants(glyph: np.ndarray, palette_size: int, cell=None) -> np.ndarray:
+    """All glyphs that differ from `glyph` in exactly one pixel (or one fat-pixel cell)."""
     h, w = glyph.shape
+    cw, ch = cell if cell else (1, 1)
     variants = []
-    for r in range(h):
-        for c in range(w):
+    for r in range(0, h, ch):
+        for c in range(0, w, cw):
             for v in range(palette_size):
                 if v != glyph[r, c]:
                     g = glyph.copy()
-                    g[r, c] = v
+                    g[r:r + ch, c:c + cw] = v
                     variants.append(g)
     return np.array(variants, dtype=np.uint8)
 
@@ -88,6 +101,7 @@ def refine_glyphs(
     n_fixed: int = 0,
     passes: int = 5,
     max_steps_per_glyph: int = 64,
+    glyph_grid: Optional[Tuple[int, int]] = None,
 ) -> Tuple[np.ndarray, int]:
     """
     Pixel-level local search. Each pass assigns blocks to their best glyph, re-seeds
@@ -96,8 +110,12 @@ def refine_glyphs(
     longer limited to blocks that exist in the images (unlike K-Medoids), and the
     search works with any metric, including the perceptual one.
 
+    With glyph_grid the search flips whole fat-pixel cells, so glyphs stay on the grid.
+
     The total error never increases. Returns (centroids, passes run).
     """
+    check_glyph_grid(glyph_grid, centroids.shape[1:])
+    cost_matrix = metric.pixel_cost_matrix(palette_size)
     centroids = centroids.copy()
     K = len(centroids)
     done = 0
@@ -115,7 +133,7 @@ def refine_glyphs(
             for idx in np.argsort(errors)[::-1]:
                 if not unused:
                     break
-                cand = blocks[idx]
+                cand = project_to_grid(blocks[idx][np.newaxis], cost_matrix, glyph_grid)[0]
                 if errors[idx] <= 0:
                     break
                 if cand.tobytes() not in existing:
@@ -132,7 +150,7 @@ def refine_glyphs(
             g = centroids[j].copy()
             cur = float(metric.compute_distances_batch(members, g[np.newaxis]).sum())
             for _ in range(max_steps_per_glyph):
-                variants = _single_pixel_variants(g, palette_size)
+                variants = _single_pixel_variants(g, palette_size, glyph_grid)
                 cost = metric.compute_distances_batch(members, variants).sum(axis=0)
                 best = int(np.argmin(cost))
                 if cost[best] < cur - 1e-9:
@@ -162,11 +180,12 @@ def fit_charset(
     refine_passes: int = 5,
     fixed_glyphs: Optional[np.ndarray] = None,
     palette_size: Optional[int] = None,
+    glyph_grid: Optional[Tuple[int, int]] = None,
     log=None,
 ) -> Tuple[List[Glyph], int]:
     """Runs the full fitting pipeline. Returns (glyphs, clustering iterations of the best run)."""
     say = log or (lambda *_: None)
-    trainer = make_trainer(algorithm, metric, max_iters, init)
+    trainer = make_trainer(algorithm, metric, max_iters, init, glyph_grid)
     n_fixed = 0 if fixed_glyphs is None else len(fixed_glyphs)
     if palette_size is None:
         palette_size = max(1, int(np.max(blocks)) + 1)
@@ -196,7 +215,8 @@ def fit_charset(
         centroids = np.array([g.bitmap for g in glyphs], dtype=np.uint8)
         before = total_error(blocks, centroids, metric)
         centroids, passes = refine_glyphs(
-            blocks, centroids, metric, palette_size, n_fixed=n_fixed, passes=refine_passes
+            blocks, centroids, metric, palette_size, n_fixed=n_fixed, passes=refine_passes,
+            glyph_grid=glyph_grid,
         )
         after = total_error(blocks, centroids, metric)
         say(f"  refinement: total error {before:.1f} -> {after:.1f} in {passes} passes")

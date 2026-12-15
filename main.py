@@ -4,7 +4,8 @@ import numpy as np
 from cli import get_parser
 from dataset import Dataset
 from metrics import HammingMetric, WeightedPaletteMetric, PerceptualMetric, InverseAwareMetric
-from fit import fit_charset, load_pinned_glyphs
+from fit import fit_charset, load_pinned_glyphs, parse_glyph_grid
+from trainer import check_glyph_grid
 from exporter import save_model, export_all
 from simulator import run_simulation
 from video_mode import get_mode_spec
@@ -55,6 +56,15 @@ def _check_mode_and_metric(args, dataset, mode_spec):
         metric = InverseAwareMetric(metric, dataset.palette_size)
         metric_config = metric.config()
         print("Inverse video enabled: screen codes 128..255 show glyphs 0..127 inverted")
+    try:
+        args.glyph_grid_cell = parse_glyph_grid(getattr(args, "glyph_grid", None))
+        check_glyph_grid(args.glyph_grid_cell, (8, mode_spec.block_width))
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+    if args.glyph_grid_cell:
+        cw, ch = args.glyph_grid_cell
+        print(f"Glyph grid: fat pixels of {cw}x{ch} ({mode_spec.block_width // cw}x{8 // ch} cells per glyph)")
     return metric, metric_config
 
 
@@ -91,6 +101,7 @@ def _train_and_save(args, dataset, metric, metric_config, fixed, output_dir):
             refine_passes=args.refine_passes,
             fixed_glyphs=fixed,
             palette_size=dataset.palette_size,
+            glyph_grid=args.glyph_grid_cell,
             log=print,
         )
     except ValueError as e:
@@ -128,7 +139,8 @@ def _train_and_save(args, dataset, metric, metric_config, fixed, output_dir):
             iterations,
             metrics_dict,
             cost_matrix=args.cost_matrix,
-            metric_config=metric_config
+            metric_config=metric_config,
+            glyph_grid=args.glyph_grid_cell
         )
         print("Model saved successfully.")
     except Exception as e:
@@ -178,6 +190,7 @@ def handle_train_groups(args) -> None:
         groups = resolve_groups(
             dataset, metric, args.glyphs,
             groups=args.groups, group_file=args.group_file, fixed_glyphs=fixed, log=print,
+            glyph_grid=args.glyph_grid_cell,
         )
     except (ValueError, OSError) as e:
         print(f"Error forming groups: {e}", file=sys.stderr)
@@ -279,6 +292,7 @@ def handle_benchmark(args) -> None:
             blur=args.blur,
             hamming_weight=args.hamming_weight,
             inverse=args.inverse,
+            glyph_grid=args.glyph_grid,
             init=args.init,
             restarts=args.restarts,
             refine=args.refine,

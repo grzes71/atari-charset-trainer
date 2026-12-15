@@ -57,6 +57,7 @@ python main.py train <path/to/dataset_dir> <path/to/output_dir> [opcje]
 - `--restarts N`: N treningów, zachowywany najlepszy (domyślnie 1).
 - `--refine`: dopracowanie glifów piksel po pikselu po klasteryzacji (`--refine-passes 5`).
 - `--inverse`: tylko `--mode antic2`; glify mogą być użyte w inwersji (kody `128..255` w mapie ekranu, wymaga bitu 1 CHACTL, domyślnie ustawiony).
+- `--glyph-grid WxH`: uczone glify z „grubych pikseli” WxH (np. `2x2` = siatka 4x4 w glifie 8x8); musi dzielić rozmiar glifu.
 - `--pin PLIK`: glify niezmienne (font, HUD) z indeksowanego `.png` lub surowego `.bin`/`.fnt`; zajmują kody od 0.
 - `--cost-matrix "0,1;1,0"` lub `"0,1,2,3;1,0,1,2;2,1,0,1;3,2,1,0"`: Opcjonalna macierz wag błędu palety (kwadratowa, zgodna z trybem).
 

@@ -86,6 +86,9 @@ def add_training_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--inverse", action="store_true",
                      help="ANTIC 2 only: also use each glyph in inverse video (screen codes 128..255), "
                           "so e.g. a solid block reuses the space glyph. Needs CHACTL bit 1 set (OS default).")
+    p.add_argument("--glyph-grid", default=None, metavar="WxH",
+                     help="Build every learned glyph from 'fat pixels' of WxH screen pixels, e.g. 2x2 "
+                          "(4x4 cells in an ANTIC 2 glyph). Must divide the glyph size. Pinned glyphs are not affected.")
     p.add_argument("--init", choices=["kmeans++", "random"], default="kmeans++",
                      help="How starting glyphs are chosen (default: kmeans++, spreads seeds over different-looking blocks)")
     p.add_argument("--restarts", type=int, default=1,
@@ -188,6 +191,9 @@ def get_parser() -> argparse.ArgumentParser:
     bench_parser.add_argument("--inverse", action="store_true",
                      help="ANTIC 2 only: also use each glyph in inverse video (screen codes 128..255), "
                           "so e.g. a solid block reuses the space glyph. Needs CHACTL bit 1 set (OS default).")
+    bench_parser.add_argument("--glyph-grid", default=None, metavar="WxH",
+                     help="Build every learned glyph from 'fat pixels' of WxH screen pixels, e.g. 2x2 "
+                          "(4x4 cells in an ANTIC 2 glyph). Must divide the glyph size. Pinned glyphs are not affected.")
     bench_parser.add_argument("--init", choices=["kmeans++", "random"], default="kmeans++",
                      help="How starting glyphs are chosen (default: kmeans++, spreads seeds over different-looking blocks)")
     bench_parser.add_argument("--restarts", type=int, default=1,
